@@ -1,0 +1,6 @@
+{
+  "name": "Engarzadas · Catálogo Oficial",
+  "description": "Pequeños detalles, grandes significados. Catálogo digital oficial de joyas de plata y detalles hechos a mano en resina en Chile.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

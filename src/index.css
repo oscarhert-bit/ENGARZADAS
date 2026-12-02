@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-lavanda: #E8DDF0;
+    --color-malva: #F2EAF3;
+    --color-ciruela: #593C68;
+    --color-violeta: #79538C;
+    --color-lila: #C6A8D8;
+    --color-dorado: #C4A36B;
+  }
+
+  html {
+    font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    background-color: #F2EAF3;
+    color: #593C68;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-sans-ui {
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+}
+
+.font-accent {
+  font-family: 'Parisienne', cursive;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Hide scrollbars for clean mobile category strip */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
