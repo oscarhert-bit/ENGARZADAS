@@ -19,10 +19,35 @@ export function formatClp(amount: number): string {
 
 export function normalizeWhatsappNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '');
-  if (!digits) return '56900000000';
+  if (!digits) return '56999272083';
   if (digits.startsWith('56')) return digits;
   if (digits.startsWith('9') && digits.length === 9) return `56${digits}`;
   return digits;
+}
+
+export function formatWhatsappDisplay(raw: string): string {
+  const digits = normalizeWhatsappNumber(raw);
+  if (digits.length === 11 && digits.startsWith('569')) {
+    return `+56 9 ${digits.slice(3, 7)} ${digits.slice(7)}`;
+  }
+  return raw;
+}
+
+function resolveShareableImageOrDetailUrl(product: Product): string {
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : '';
+  const firstImg = product.images[0] || '';
+
+  if (firstImg.startsWith('http://') || firstImg.startsWith('https://')) {
+    return firstImg;
+  }
+  if (firstImg.startsWith('/') && origin) {
+    return `${origin}${firstImg}`;
+  }
+  if (origin) {
+    return `${origin}/?pieza=${encodeURIComponent(product.sku)}`;
+  }
+  return '';
 }
 
 export function buildSingleProductWhatsappUrl(
@@ -30,9 +55,21 @@ export function buildSingleProductWhatsappUrl(
   product: Product
 ): string {
   const cleanPhone = normalizeWhatsappNumber(phone);
-  const priceText = Math.round(product.priceClp).toLocaleString('es-CL');
-  const message = `¡Hola Engarzadas! 💜 Quiero comprar o consultar por ${product.name} (Cód: ${product.sku} - $${priceText}). ¿Está disponible?`;
-  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+  const priceText = formatClp(product.priceClp);
+  const photoUrl = resolveShareableImageOrDetailUrl(product);
+
+  const lines = [
+    '¡Hola Engarzadas! 💜 Quiero comprar esta pieza:',
+    `• ${product.name} (Cód: ${product.sku})`,
+    `• Precio: ${priceText}`,
+  ];
+
+  if (photoUrl) {
+    lines.push(`• Foto: ${photoUrl}`);
+  }
+
+  lines.push('', '¿Me ayudas a coordinar el pago y la entrega?');
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function buildSelectionWhatsappUrl(
@@ -42,13 +79,15 @@ export function buildSelectionWhatsappUrl(
 ): string {
   const cleanPhone = normalizeWhatsappNumber(phone);
   const total = products.reduce((sum, item) => sum + item.priceClp, 0);
-  const lines = products.map(
-    (item, idx) =>
-      `${idx + 1}. ${item.name} (Cód: ${item.sku}) — ${formatClp(item.priceClp)}`
-  );
 
-  const header = '¡Hola Engarzadas! 💜 Quiero pedir esta selección del catálogo:\n\n';
-  let footer = `\nTotal referencial: ${formatClp(total)}\n`;
+  const lines = products.map((item, idx) => {
+    const photoUrl = resolveShareableImageOrDetailUrl(item);
+    const base = `${idx + 1}. ${item.name} (Cód: ${item.sku}) — ${formatClp(item.priceClp)}`;
+    return photoUrl ? `${base}\n   Foto: ${photoUrl}` : base;
+  });
+
+  const header = '¡Hola Engarzadas! 💜 Elegí estas piezas del catálogo para comprar:\n\n';
+  let footer = `\n\nTotal: ${formatClp(total)}`;
 
   if (giftNote?.isGift) {
     const paraText = giftNote.para.trim() ? `Para: ${giftNote.para.trim()}` : '';
@@ -56,7 +95,7 @@ export function buildSelectionWhatsappUrl(
     const giftDetails = [paraText, deText].filter(Boolean).join(' · ');
     footer += `\n🎁 Es para regalo${giftDetails ? ` (${giftDetails})` : ''}.`;
   } else {
-    footer += '\n✨ ¿Coordinamos pago y entrega?';
+    footer += '\n¿Me ayudas a cerrar mi compra?';
   }
 
   const message = `${header}${lines.join('\n')}${footer}`;
@@ -87,10 +126,12 @@ export function generateNextSku(
 }
 
 export function slugifyCategory(label: string): string {
-  return label
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`;
+  return (
+    label
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`
+  );
 }

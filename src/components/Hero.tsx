@@ -16,12 +16,13 @@ export function Hero() {
       />
 
       <div className="relative max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-7 text-center">
-        <h1 className="font-accent text-3xl sm:text-[42px] text-[#593C68] leading-tight text-balance mb-1.5">
+        <h1 className="font-accent text-3xl sm:text-[42px] text-[#593C68] leading-tight text-balance mb-2">
           Pequeños detalles, grandes significados.
         </h1>
 
-        <p className="text-xs sm:text-sm text-[#593C68]/90 max-w-xl mx-auto leading-relaxed mb-2.5">
-          Elige tus piezas favoritas y cierra tu pedido directo por WhatsApp 💜
+        <p className="text-sm sm:text-base text-[#593C68] max-w-2xl mx-auto leading-relaxed mb-2.5 font-medium">
+          1. Toca las piezas que te gusten · 2. Se abrirá tu WhatsApp para
+          terminar la compra directo con nuestra vendedora 💜
         </p>
 
         <BrandDivider />

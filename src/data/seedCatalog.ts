@@ -1,9 +1,9 @@
 import { CategoryConfig, Product, StoreSettings } from '../types/catalog';
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  whatsappPhone: '+56 9 1234 5678',
+  whatsappPhone: '+56999272083',
   instagramHandle: '@engarzadas.cl',
-  adminPin: 'engarzadas2026',
+  tiktokHandle: '@engarzadas.cl',
   showCategoryFilters: true,
 };
 

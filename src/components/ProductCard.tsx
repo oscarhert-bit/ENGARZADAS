@@ -54,36 +54,42 @@ export function ProductCard({
         </button>
 
         {cornerLabel && (
-          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium backdrop-blur-sm pointer-events-none bg-[#E8DDF0]/95 text-[#593C68] border border-[#C6A8D8]/50">
+          <span className="hidden sm:inline-block absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium backdrop-blur-sm pointer-events-none bg-[#E8DDF0]/95 text-[#593C68] border border-[#C6A8D8]/50">
             {cornerLabel}
           </span>
         )}
 
-        {/* Quick Add / Selected Button */}
+        {/* Clear Readable Selection Toggle */}
         <button
           type="button"
           onClick={() => onToggleSelect(product.id)}
           aria-label={
             isSelected
               ? `Quitar ${product.name} de Mi Selección`
-              : `Agregar ${product.name} a Mi Selección`
+              : `Elegir ${product.name}`
           }
           aria-pressed={isSelected}
-          className={`absolute top-2 right-2 w-10 h-10 rounded-full flex items-center justify-center transition-colors shadow-sm focus-visible:outline-2 focus-visible:outline-[#593C68] ${
+          className={`absolute top-2 right-2 h-9 px-3 rounded-full inline-flex items-center gap-1 text-xs font-semibold transition-colors shadow-sm focus-visible:outline-2 focus-visible:outline-[#593C68] whitespace-nowrap shrink-0 ${
             isSelected
               ? 'bg-[#593C68] text-white'
-              : 'bg-white/95 text-[#593C68] hover:bg-white border border-[#E8DDF0]'
+              : 'bg-white/95 text-[#593C68] hover:bg-white border border-[#C6A8D8]'
           }`}
         >
           {isSelected ? (
-            <Check className="w-4 h-4" strokeWidth={2.25} />
+            <>
+              <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
+              <span>Elegida</span>
+            </>
           ) : (
-            <Plus className="w-4 h-4" strokeWidth={2} />
+            <>
+              <Plus className="w-3.5 h-3.5" strokeWidth={2.25} />
+              <span>Elegir</span>
+            </>
           )}
         </button>
       </div>
 
-      {/* Product Info — Direct & Scannable */}
+      {/* Product Info */}
       <div className="flex flex-col flex-1 p-3 sm:p-4">
         <button
           type="button"
@@ -95,17 +101,11 @@ export function ProductCard({
           </h2>
         </button>
 
-        <div className="mt-1 flex items-center gap-2 text-[11px] text-[#79538C] tabular-nums">
-          <span>{product.sku}</span>
-          {product.status === 'Pocas unidades' && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#593C68] font-medium">Últimas unidades</span>
-            </>
-          )}
-        </div>
+        <p className="mt-0.5 text-[11px] text-[#79538C] tabular-nums">
+          {product.sku}
+        </p>
 
-        <div className="mt-auto pt-3 flex items-center justify-between gap-2">
+        <div className="mt-auto pt-3 flex flex-col xs:flex-row sm:flex-row sm:items-center sm:justify-between gap-2">
           <span className="font-sans-ui font-semibold text-base sm:text-lg text-[#593C68] tabular-nums">
             {formatClp(product.priceClp)}
           </span>
@@ -114,11 +114,11 @@ export function ProductCard({
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Pedir ${product.name} por WhatsApp`}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            aria-label={`Comprar ${product.name} por WhatsApp`}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
-            <MessageCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Pedir</span>
+            <MessageCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+            <span>WhatsApp</span>
           </a>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_STORE_SETTINGS,
   SEED_CATEGORIES,
@@ -10,6 +10,16 @@ import {
   StockStatus,
   StoreSettings,
 } from '../types/catalog';
+import {
+  fetchCatalog,
+  removeCategory,
+  removeProduct,
+  replaceAll,
+  saveCategories,
+  saveProduct,
+  saveSettings,
+} from '../lib/catalogApi';
+import { supabase } from '../lib/supabase';
 import { slugifyCategory } from '../utils/formatters';
 
 const PRODUCTS_STORAGE_KEY = 'engarzadas_catalog_products_v1';
@@ -20,28 +30,22 @@ const SELECTION_STORAGE_KEY = 'engarzadas_my_selection_v1';
 function loadProducts(): Product[] {
   try {
     const raw = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-    if (!raw) return SEED_PRODUCTS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-    return SEED_PRODUCTS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return SEED_PRODUCTS;
+    return [];
   }
 }
 
 function loadCategories(): CategoryConfig[] {
   try {
     const raw = localStorage.getItem(CATEGORIES_STORAGE_KEY);
-    if (!raw) return SEED_CATEGORIES;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-    return SEED_CATEGORIES;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return SEED_CATEGORIES;
+    return [];
   }
 }
 
@@ -50,11 +54,18 @@ function loadSettings(): StoreSettings {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_STORE_SETTINGS;
     const parsed = JSON.parse(raw);
+    const savedPhone = parsed.whatsappPhone;
+    const resolvedPhone =
+      !savedPhone || savedPhone === '+56 9 1234 5678'
+        ? DEFAULT_STORE_SETTINGS.whatsappPhone
+        : savedPhone;
+
     return {
-      whatsappPhone: parsed.whatsappPhone || DEFAULT_STORE_SETTINGS.whatsappPhone,
+      whatsappPhone: resolvedPhone,
       instagramHandle:
         parsed.instagramHandle || DEFAULT_STORE_SETTINGS.instagramHandle,
-      adminPin: parsed.adminPin || DEFAULT_STORE_SETTINGS.adminPin,
+      tiktokHandle:
+        parsed.tiktokHandle || DEFAULT_STORE_SETTINGS.tiktokHandle,
       showCategoryFilters:
         typeof parsed.showCategoryFilters === 'boolean'
           ? parsed.showCategoryFilters
@@ -83,6 +94,87 @@ export function useCatalogStore() {
   const [categories, setCategories] = useState<CategoryConfig[]>(loadCategories);
   const [settings, setSettings] = useState<StoreSettings>(loadSettings);
   const [selectedIds, setSelectedIds] = useState<string[]>(loadSelection);
+
+  // --- Sincronización con Supabase ---
+  const [ready, setReady] = useState<boolean>(() => loadProducts().length > 0);
+  const [signedIn, setSignedIn] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const pendingWrites = useRef(0);
+  const productsRef = useRef(products);
+  const categoriesRef = useRef(categories);
+  const settingsRef = useRef(settings);
+  productsRef.current = products;
+  categoriesRef.current = categories;
+  settingsRef.current = settings;
+
+  const refreshFromServer = useCallback(async () => {
+    if (pendingWrites.current > 0) return; // no pisar cambios que se están guardando
+    try {
+      const remote = await fetchCatalog();
+      setProducts(remote.products);
+      setCategories(remote.categories);
+      if (remote.settings) setSettings(remote.settings);
+      setSelectedIds((prev) =>
+        prev.filter((id) => remote.products.some((p) => p.id === id))
+      );
+    } catch {
+      // Sin internet o servidor caído: se queda con lo último guardado en el celular
+    } finally {
+      setReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshFromServer();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshFromServer();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(Boolean(session));
+    });
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      sub.subscription.unsubscribe();
+    };
+  }, [refreshFromServer]);
+
+  /** Guarda en Supabase; si falla, avisa y vuelve a bajar lo que hay en el servidor. */
+  const runWrite = useCallback(
+    async (job: () => Promise<void>) => {
+      pendingWrites.current += 1;
+      try {
+        await job();
+        setSyncError('');
+      } catch (err) {
+        setSyncError(
+          `No se pudo guardar en la nube (${err instanceof Error ? err.message : 'error'}). Revisa tu conexión e inicia sesión de nuevo.`
+        );
+        pendingWrites.current -= 1;
+        await refreshFromServer();
+        pendingWrites.current += 1;
+      } finally {
+        pendingWrites.current -= 1;
+      }
+    },
+    [refreshFromServer]
+  );
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      return error.message.toLowerCase().includes('invalid')
+        ? 'Correo o contraseña incorrectos.'
+        : 'No se pudo iniciar sesión. Intenta de nuevo.';
+    }
+    return null;
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+  }, []);
 
   useEffect(() => {
     try {
@@ -135,30 +227,40 @@ export function useCatalogStore() {
       createdAt: new Date().toISOString(),
     };
     setProducts((prev) => [newProduct, ...prev]);
+    runWrite(async () => {
+      const saved = await saveProduct(newProduct);
+      setProducts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
+    });
     return newProduct;
-  }, []);
+  }, [runWrite]);
 
   const updateProduct = useCallback((updated: Product) => {
     setProducts((prev) =>
       prev.map((item) => (item.id === updated.id ? updated : item))
     );
-  }, []);
+    runWrite(async () => {
+      const saved = await saveProduct(updated);
+      setProducts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
+    });
+  }, [runWrite]);
 
   const toggleProductAvailability = useCallback((productId: string) => {
-    setProducts((prev) =>
-      prev.map((item) => {
-        if (item.id !== productId) return item;
-        const nextStatus: StockStatus =
-          item.status === 'Agotado' ? 'Disponible' : 'Agotado';
-        return { ...item, status: nextStatus };
-      })
-    );
-  }, []);
+    const current = productsRef.current.find((item) => item.id === productId);
+    if (!current) return;
+    const nextStatus: StockStatus =
+      current.status === 'Agotado' ? 'Disponible' : 'Agotado';
+    const next = { ...current, status: nextStatus };
+    setProducts((prev) => prev.map((item) => (item.id === productId ? next : item)));
+    runWrite(async () => {
+      await saveProduct(next);
+    });
+  }, [runWrite]);
 
   const deleteProduct = useCallback((productId: string) => {
     setProducts((prev) => prev.filter((item) => item.id !== productId));
     setSelectedIds((prev) => prev.filter((id) => id !== productId));
-  }, []);
+    runWrite(() => removeProduct(productId));
+  }, [runWrite]);
 
   const addCategory = useCallback(
     (input: {
@@ -183,35 +285,49 @@ export function useCatalogStore() {
         visible: input.visible ?? true,
       };
       setCategories((prev) => [...prev, newCategory]);
+      runWrite(() => saveCategories([newCategory], [categories.length]));
       return newCategory;
     },
-    [categories]
+    [categories, runWrite]
+  );
+
+  const persistCategory = useCallback(
+    (category: CategoryConfig) => {
+      const order = Math.max(
+        0,
+        categoriesRef.current.findIndex((c) => c.id === category.id)
+      );
+      runWrite(() => saveCategories([category], [order]));
+    },
+    [runWrite]
   );
 
   const toggleCategoryVisibility = useCallback((categoryId: string) => {
-    setCategories((prev) =>
-      prev.map((cat) =>
-        cat.id === categoryId ? { ...cat, visible: !cat.visible } : cat
-      )
-    );
-  }, []);
+    const current = categoriesRef.current.find((cat) => cat.id === categoryId);
+    if (!current) return;
+    const next = { ...current, visible: !current.visible };
+    setCategories((prev) => prev.map((cat) => (cat.id === categoryId ? next : cat)));
+    persistCategory(next);
+  }, [persistCategory]);
 
   const updateCategory = useCallback((updated: CategoryConfig) => {
     setCategories((prev) =>
       prev.map((cat) => (cat.id === updated.id ? updated : cat))
     );
-  }, []);
+    persistCategory(updated);
+  }, [persistCategory]);
 
   const deleteCategory = useCallback((categoryId: string) => {
-    setCategories((prev) => {
-      if (prev.length <= 1) return prev;
-      return prev.filter((cat) => cat.id !== categoryId);
-    });
-  }, []);
+    if (categoriesRef.current.length <= 1) return;
+    setCategories((prev) => prev.filter((cat) => cat.id !== categoryId));
+    runWrite(() => removeCategory(categoryId));
+  }, [runWrite]);
 
   const setAllCategoriesVisibility = useCallback((visible: boolean) => {
-    setCategories((prev) => prev.map((cat) => ({ ...cat, visible })));
-  }, []);
+    const next = categoriesRef.current.map((cat) => ({ ...cat, visible }));
+    setCategories(next);
+    runWrite(() => saveCategories(next, next.map((_, i) => i)));
+  }, [runWrite]);
 
   const replaceCatalog = useCallback(
     (importedProducts: Product[], importedCategories?: CategoryConfig[]) => {
@@ -222,19 +338,32 @@ export function useCatalogStore() {
       setSelectedIds((prev) =>
         prev.filter((id) => importedProducts.some((p) => p.id === id))
       );
+      const finalCategories =
+        Array.isArray(importedCategories) && importedCategories.length > 0
+          ? importedCategories
+          : categoriesRef.current;
+      runWrite(async () => {
+        const saved = await replaceAll(importedProducts, finalCategories);
+        setProducts(saved);
+      });
     },
-    []
+    [runWrite]
   );
 
   const resetToSeedCatalog = useCallback(() => {
     setProducts(SEED_PRODUCTS);
     setCategories(SEED_CATEGORIES);
     setSelectedIds([]);
-  }, []);
+    runWrite(async () => {
+      await replaceAll(SEED_PRODUCTS, SEED_CATEGORIES);
+    });
+  }, [runWrite]);
 
   const updateSettings = useCallback((next: Partial<StoreSettings>) => {
-    setSettings((prev) => ({ ...prev, ...next }));
-  }, []);
+    const merged = { ...settingsRef.current, ...next };
+    setSettings(merged);
+    runWrite(() => saveSettings(merged));
+  }, [runWrite]);
 
   const selectedProducts = products.filter((p) => selectedIds.includes(p.id));
 
@@ -258,5 +387,10 @@ export function useCatalogStore() {
     replaceCatalog,
     resetToSeedCatalog,
     updateSettings,
+    ready,
+    signedIn,
+    syncError,
+    signIn,
+    signOut,
   };
 }

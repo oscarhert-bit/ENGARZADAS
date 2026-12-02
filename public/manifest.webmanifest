@@ -1,0 +1,18 @@
+{
+  "name": "Engarzadas · Catálogo Oficial",
+  "short_name": "Engarzadas",
+  "description": "Pequeños detalles, grandes significados. Joyas de plata y detalles hechos a mano en resina en Chile.",
+  "lang": "es-CL",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2EAF3",
+  "theme_color": "#593C68",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -61,11 +61,11 @@ export function SelectionDrawer({
               id="selection-drawer-title"
               className="font-display text-2xl font-semibold text-[#593C68]"
             >
-              Mi Selección
+              Tus piezas elegidas
             </h2>
             <p className="text-xs text-[#79538C] tabular-nums">
               {products.length}{' '}
-              {products.length === 1 ? 'pieza guardada' : 'piezas guardadas'} para consultar
+              {products.length === 1 ? 'pieza lista' : 'piezas listas'} para pedir por WhatsApp
             </p>
           </div>
           <button
@@ -86,11 +86,12 @@ export function SelectionDrawer({
                 <Heart className="w-5 h-5" strokeWidth={1.5} />
               </div>
               <p className="font-display text-xl font-semibold text-[#593C68] mb-1">
-                Tu lista está vacía por ahora
+                Aún no eliges piezas
               </p>
-              <p className="text-xs text-[#79538C] max-w-xs mx-auto leading-relaxed">
-                Toca el ícono + en cualquier joya o detalle de resina para
-                armar tu selección y consultarnos todo junto por WhatsApp.
+              <p className="text-xs sm:text-sm text-[#79538C] max-w-xs mx-auto leading-relaxed">
+                Toca el botón <strong>+ Elegir</strong> en las piezas que te
+                gusten y luego presiona <strong>Ir a WhatsApp</strong> para
+                comprar.
               </p>
             </div>
           ) : (
@@ -109,12 +110,12 @@ export function SelectionDrawer({
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-[11px] font-medium text-[#79538C] tabular-nums">
-                        {item.sku} · {item.origin}
+                        {item.sku}
                       </p>
                       <p className="font-display font-semibold text-base text-[#593C68] truncate">
                         {item.name}
                       </p>
-                      <p className="text-xs font-semibold text-[#593C68] tabular-nums">
+                      <p className="text-sm font-semibold text-[#593C68] tabular-nums">
                         {formatClp(item.priceClp)}
                       </p>
                     </div>
@@ -122,7 +123,7 @@ export function SelectionDrawer({
                       type="button"
                       onClick={() => onRemoveItem(item.id)}
                       aria-label={`Quitar ${item.name}`}
-                      className="w-9 h-9 rounded-full text-[#79538C] hover:text-[#593C68] hover:bg-white flex items-center justify-center shrink-0 transition-colors"
+                      className="w-10 h-10 rounded-full text-[#79538C] hover:text-[#593C68] hover:bg-white flex items-center justify-center shrink-0 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                     </button>
@@ -130,7 +131,6 @@ export function SelectionDrawer({
                 ))}
               </ul>
 
-              {/* Optional Para / De Gift Card Note (from Kit_13) */}
               <div className="rounded-2xl border border-[#E8DDF0] p-3.5 bg-white space-y-2.5">
                 <label className="flex items-center gap-2.5 cursor-pointer text-xs font-medium text-[#593C68]">
                   <input
@@ -140,7 +140,7 @@ export function SelectionDrawer({
                     className="rounded border-[#C6A8D8] text-[#593C68] focus:ring-[#593C68]"
                   />
                   <Gift className="w-4 h-4 text-[#79538C]" strokeWidth={1.5} />
-                  <span>¿Es para regalar? Incluir tarjetita Para / De</span>
+                  <span>¿Es para regalo? Agregar Para / De</span>
                 </label>
 
                 {isGift && (
@@ -170,10 +170,10 @@ export function SelectionDrawer({
 
         {/* Footer */}
         {products.length > 0 && (
-          <div className="p-5 border-t border-[#E8DDF0] bg-[#F2EAF3]/50 space-y-3">
+          <div className="p-5 border-t border-[#E8DDF0] bg-[#F2EAF3]/50 space-y-2.5">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-[#79538C] font-medium">Total referencial</span>
-              <span className="text-lg font-semibold text-[#593C68] tabular-nums">
+              <span className="text-[#79538C] font-medium">Total</span>
+              <span className="text-xl font-semibold text-[#593C68] tabular-nums">
                 {formatClp(totalClp)}
               </span>
             </div>
@@ -182,16 +182,21 @@ export function SelectionDrawer({
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-sm font-semibold transition-colors shadow-sm"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-sm sm:text-base font-semibold transition-colors shadow-sm"
             >
-              <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
-              <span>Enviar lista por WhatsApp 💜</span>
+              <MessageCircle className="w-4.5 h-4.5" strokeWidth={1.75} />
+              <span>Ir a WhatsApp para comprar 💜</span>
             </a>
+
+            <p className="text-[11px] text-center text-[#79538C] leading-snug">
+              Se abrirá tu WhatsApp con las fotos y precios listos para enviar a
+              nuestra vendedora.
+            </p>
 
             <button
               type="button"
               onClick={onClearAll}
-              className="w-full py-2 text-xs font-medium text-[#79538C] hover:text-[#593C68] transition-colors"
+              className="w-full py-1.5 text-xs font-medium text-[#79538C] hover:text-[#593C68] transition-colors"
             >
               Vaciar selección
             </button>

@@ -4,12 +4,6 @@ export type StockStatus = 'Disponible' | 'Pocas unidades' | 'Agotado';
 
 export type OriginBadge = 'Hecho a mano' | 'Selección Engarzadas';
 
-export type SortOption =
-  | 'featured'
-  | 'price-asc'
-  | 'price-desc'
-  | 'available-first';
-
 export interface CategoryConfig {
   id: string;
   label: string;
@@ -40,6 +34,6 @@ export interface Product {
 export interface StoreSettings {
   whatsappPhone: string;
   instagramHandle: string;
-  adminPin: string;
+  tiktokHandle: string;
   showCategoryFilters: boolean;
 }

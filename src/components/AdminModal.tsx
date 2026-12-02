@@ -1,4 +1,5 @@
 import {
+  Camera,
   Check,
   ChevronDown,
   Download,
@@ -6,10 +7,12 @@ import {
   Eye,
   EyeOff,
   FolderPlus,
-  KeyRound,
+  LogOut,
+  MessageCircle,
   Plus,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Trash2,
   Upload,
   X,
@@ -26,8 +29,10 @@ import {
 } from '../types/catalog';
 import {
   formatClp,
+  formatWhatsappDisplay,
   generateNextSku,
   getCategoryMeta,
+  normalizeWhatsappNumber,
 } from '../utils/formatters';
 
 interface AdminModalProps {
@@ -35,6 +40,10 @@ interface AdminModalProps {
   products: Product[];
   categories: CategoryConfig[];
   settings: StoreSettings;
+  isSignedIn: boolean;
+  syncError: string;
+  onSignIn: (email: string, password: string) => Promise<string | null>;
+  onSignOut: () => Promise<void>;
   onAddProduct: (product: Omit<Product, 'id' | 'createdAt'>) => void;
   onUpdateProduct: (product: Product) => void;
   onToggleAvailability: (id: string) => void;
@@ -98,6 +107,10 @@ export function AdminModal({
   products,
   categories,
   settings,
+  isSignedIn,
+  syncError,
+  onSignIn,
+  onSignOut,
   onAddProduct,
   onUpdateProduct,
   onToggleAvailability,
@@ -112,9 +125,12 @@ export function AdminModal({
   onUpdateSettings,
   onClose,
 }: AdminModalProps) {
-  const [unlocked, setUnlocked] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
+  const unlocked = isSignedIn;
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
   const [activeTab, setActiveTab] = useState<AdminTab>('list');
   const [feedback, setFeedback] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -127,20 +143,19 @@ export function AdminModal({
   );
   const [sku, setSku] = useState('EG-C03');
   const [name, setName] = useState('');
-  const [priceClp, setPriceClp] = useState('19990');
+  const [priceClp, setPriceClp] = useState('');
   const [status, setStatus] = useState<StockStatus>('Disponible');
   const [origin, setOrigin] = useState<OriginBadge>('Selección Engarzadas');
   const [featured, setFeatured] = useState(false);
   const [description, setDescription] = useState('');
-  const [occasion, setOccasion] = useState('');
   const [material, setMaterial] = useState('');
   const [dimensions, setDimensions] = useState('');
   const [careText, setCareText] = useState(SILVER_CARE_DEFAULT.join('\n'));
   const [images, setImages] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
-  const [showTechDetails, setShowTechDetails] = useState(false);
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
 
-  // Inline quick category creator inside product editor + Categories tab
+  // Inline quick category creator
   const [inlineNewCatOpen, setInlineNewCatOpen] = useState(false);
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatPrefix, setNewCatPrefix] = useState('EG-');
@@ -152,19 +167,19 @@ export function AdminModal({
   // Settings form state
   const [waInput, setWaInput] = useState(settings.whatsappPhone);
   const [igInput, setIgInput] = useState(settings.instagramHandle);
-  const [newPinInput, setNewPinInput] = useState(settings.adminPin);
+  const [tkInput, setTkInput] = useState(settings.tiktokHandle);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setWaInput(settings.whatsappPhone);
     setIgInput(settings.instagramHandle);
-    setNewPinInput(settings.adminPin);
+    setTkInput(settings.tiktokHandle);
   }, [settings]);
 
   useEffect(() => {
     if (!isOpen) {
-      setPinError('');
+      setAuthError('');
       setFeedback('');
       setConfirmDeleteId(null);
       setConfirmResetSeed(false);
@@ -180,15 +195,27 @@ export function AdminModal({
     setTimeout(() => setFeedback(''), 3500);
   };
 
-  const handleUnlock = (e: FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === settings.adminPin) {
-      setUnlocked(true);
-      setPinError('');
-      setPinInput('');
-    } else {
-      setPinError('Clave incorrecta. Revisa e intenta nuevamente.');
+    if (!emailInput.trim() || !passwordInput) {
+      setAuthError('Escribe tu correo y tu contraseña.');
+      return;
     }
+    setAuthBusy(true);
+    const error = await onSignIn(emailInput.trim(), passwordInput);
+    setAuthBusy(false);
+    if (error) {
+      setAuthError(error);
+      return;
+    }
+    setAuthError('');
+    setPasswordInput('');
+  };
+
+  const handleLogout = async () => {
+    await onSignOut();
+    setEmailInput('');
+    setPasswordInput('');
   };
 
   const startNewProduct = () => {
@@ -198,12 +225,11 @@ export function AdminModal({
     setCategory(defaultCat);
     setSku(generateNextSku(defaultCat, products, categories));
     setName('');
-    setPriceClp('19990');
+    setPriceClp('');
     setStatus('Disponible');
     setOrigin(meta.defaultOrigin);
     setFeatured(false);
     setDescription('');
-    setOccasion('');
     setMaterial('');
     setDimensions('');
     setCareText(
@@ -211,7 +237,7 @@ export function AdminModal({
     );
     setImages([]);
     setImageUrlInput('');
-    setShowTechDetails(false);
+    setShowOptionalDetails(false);
     setInlineNewCatOpen(false);
     setActiveTab('editor');
   };
@@ -226,13 +252,12 @@ export function AdminModal({
     setOrigin(product.origin);
     setFeatured(product.featured);
     setDescription(product.description);
-    setOccasion(product.occasion);
     setMaterial(product.material);
     setDimensions(product.dimensions);
     setCareText(product.careInstructions.join('\n'));
     setImages(product.images);
     setImageUrlInput('');
-    setShowTechDetails(false);
+    setShowOptionalDetails(false);
     setInlineNewCatOpen(false);
     setActiveTab('editor');
   };
@@ -249,10 +274,7 @@ export function AdminModal({
     }
   };
 
-  const handleCreateCategory = (
-    selectInEditor: boolean,
-    e?: FormEvent
-  ) => {
+  const handleCreateCategory = (selectInEditor: boolean, e?: FormEvent) => {
     if (e) e.preventDefault();
     if (!newCatLabel.trim()) {
       showToast('Escribe un nombre para la categoría.');
@@ -299,9 +321,9 @@ export function AdminModal({
         Array.from(files).slice(0, 4).map(compressImageFile)
       );
       setImages((prev) => [...prev, ...compressedList]);
-      showToast('Foto(s) cargadas correctamente');
+      showToast('Foto lista');
     } catch {
-      showToast('No se pudo procesar una de las imágenes');
+      showToast('No se pudo procesar la foto');
     } finally {
       e.target.value = '';
     }
@@ -309,8 +331,8 @@ export function AdminModal({
 
   const handleSaveProduct = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !sku.trim()) {
-      showToast('Completa al menos el nombre y el código.');
+    if (!name.trim() || !priceClp.trim()) {
+      showToast('Escribe el nombre y el precio del producto.');
       return;
     }
 
@@ -324,7 +346,7 @@ export function AdminModal({
       .filter(Boolean);
 
     const payload: Omit<Product, 'id' | 'createdAt'> = {
-      sku: sku.trim().toUpperCase(),
+      sku: (sku.trim() || generateNextSku(category, products, categories)).toUpperCase(),
       name: name.trim(),
       category,
       priceClp: parsedPrice,
@@ -334,7 +356,7 @@ export function AdminModal({
       description:
         description.trim() ||
         'Detalle seleccionado de Engarzadas, listo para regalar.',
-      occasion: occasion.trim() || 'Para ti o alguien especial.',
+      occasion: 'Para ti o alguien especial.',
       material: material.trim() || 'Según ficha Engarzadas.',
       dimensions: dimensions.trim() || 'Medida estándar.',
       careInstructions:
@@ -356,7 +378,7 @@ export function AdminModal({
       showToast(`Actualizado: ${payload.name}`);
     } else {
       onAddProduct(payload);
-      showToast(`Agregado: ${payload.name}`);
+      showToast(`Publicado: ${payload.name}`);
     }
 
     setActiveTab('list');
@@ -399,7 +421,7 @@ export function AdminModal({
             item && typeof item.name === 'string' && typeof item.sku === 'string'
         )
       ) {
-        showToast('El archivo JSON no tiene un formato de catálogo válido.');
+        showToast('El archivo JSON no tiene un formato válido.');
         return;
       }
       onReplaceCatalog(list, cats);
@@ -416,9 +438,9 @@ export function AdminModal({
     onUpdateSettings({
       whatsappPhone: waInput.trim() || settings.whatsappPhone,
       instagramHandle: igInput.trim() || settings.instagramHandle,
-      adminPin: newPinInput.trim() || settings.adminPin,
+      tiktokHandle: tkInput.trim() || settings.tiktokHandle,
     });
-    showToast('Configuración de tienda guardada');
+    showToast('Datos de contacto actualizados');
   };
 
   const selectedCategoryMeta = getCategoryMeta(category, categories);
@@ -439,69 +461,112 @@ export function AdminModal({
         {/* Top bar */}
         <div className="px-5 py-4 bg-[#F2EAF3] border-b border-[#E8DDF0] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <KeyRound className="w-4.5 h-4.5 text-[#593C68]" strokeWidth={1.5} />
+            <ShieldCheck
+              className="w-5 h-5 text-[#593C68]"
+              strokeWidth={1.5}
+            />
             <h2
               id="admin-modal-title"
               className="font-display text-xl sm:text-2xl font-semibold text-[#593C68]"
             >
-              Administración de Catálogo
+              Cargar Inventario
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar administración"
-            className="w-9 h-9 rounded-full bg-white border border-[#E8DDF0] text-[#593C68] hover:bg-[#E8DDF0]/50 flex items-center justify-center"
-          >
-            <X className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+          <div className="flex items-center gap-2">
+            {unlocked && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Cerrar sesión"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E8DDF0] text-xs font-medium text-[#79538C] hover:text-[#593C68]"
+              >
+                <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">Salir</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar"
+              className="w-9 h-9 rounded-full bg-white border border-[#E8DDF0] text-[#593C68] hover:bg-[#E8DDF0]/50 flex items-center justify-center"
+            >
+              <X className="w-4 h-4" strokeWidth={1.75} />
+            </button>
+          </div>
         </div>
 
-        {/* Unlock Gate */}
+        {/* Acceso del administrador (correo y contraseña) */}
         {!unlocked ? (
-          <form
-            onSubmit={handleUnlock}
-            className="p-6 sm:p-8 max-w-sm mx-auto w-full text-center space-y-4"
-          >
-            <p className="text-sm text-[#593C68]">
-              Ingresa tu clave para cargar productos, poner precios y elegir qué
-              categorías mostrar.
-            </p>
-            <div className="text-left space-y-1.5">
-              <label
-                htmlFor="admin-pin-input"
-                className="block text-xs font-semibold text-[#79538C]"
+          <div className="p-6 sm:p-8 max-w-md mx-auto w-full space-y-4">
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="text-center space-y-1">
+                <p className="font-display text-2xl font-semibold text-[#593C68]">
+                  Ingreso de administradora
+                </p>
+                <p className="text-xs sm:text-sm text-[#79538C]">
+                  Solo para cargar y editar productos. Si eres cliente, no
+                  necesitas entrar aquí.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-email-input"
+                  className="block text-xs font-semibold text-[#593C68]"
+                >
+                  Correo
+                </label>
+                <input
+                  id="admin-email-input"
+                  type="email"
+                  autoComplete="username"
+                  autoFocus
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-password-input"
+                  className="block text-xs font-semibold text-[#593C68]"
+                >
+                  Contraseña
+                </label>
+                <input
+                  id="admin-password-input"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
+                />
+                {authError && (
+                  <p className="text-xs text-rose-700 font-medium">
+                    {authError}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="w-full py-3 rounded-full bg-[#593C68] hover:bg-[#79538C] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
               >
-                Clave de acceso
-              </label>
-              <input
-                id="admin-pin-input"
-                type="password"
-                autoFocus
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="engarzadas2026"
-                className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
-              />
-              {pinError && (
-                <p className="text-xs text-rose-700 font-medium">{pinError}</p>
-              )}
-              <p className="text-[11px] text-[#79538C]">
-                Clave inicial:{' '}
-                <span className="font-semibold">engarzadas2026</span>
-              </p>
-            </div>
-            <button
-              type="submit"
-              className="w-full py-3 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-sm font-semibold transition-colors"
-            >
-              Ingresar
-            </button>
-          </form>
+                {authBusy ? 'Entrando…' : 'Entrar'}
+              </button>
+            </form>
+          </div>
         ) : (
           <>
             {/* Navigation Tabs */}
+            {syncError && (
+              <p className="px-5 py-2 text-xs font-medium text-rose-700 bg-rose-50 border-b border-rose-100">
+                {syncError}
+              </p>
+            )}
             <div className="px-5 pt-3 pb-2 border-b border-[#E8DDF0] flex flex-wrap items-center justify-between gap-2 bg-white">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -525,7 +590,7 @@ export function AdminModal({
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>{editingId ? 'Editando pieza' : 'Cargar producto'}</span>
+                  <span>{editingId ? 'Editando' : 'Subir producto'}</span>
                 </button>
                 <button
                   type="button"
@@ -541,7 +606,9 @@ export function AdminModal({
                   ) : (
                     <EyeOff className="w-3.5 h-3.5" strokeWidth={1.5} />
                   )}
-                  <span>Categorías ({visibleCount}/{categories.length})</span>
+                  <span>
+                    Categorías ({visibleCount}/{categories.length})
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -553,7 +620,7 @@ export function AdminModal({
                   }`}
                 >
                   <Settings className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>WhatsApp y Respaldo</span>
+                  <span>Redes y Respaldo</span>
                 </button>
               </div>
 
@@ -569,10 +636,11 @@ export function AdminModal({
             <div className="flex-1 overflow-y-auto p-5">
               {activeTab === 'list' && (
                 <div className="space-y-3">
-                  {/* Quick toggle bar right where products are managed */}
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[#F2EAF3]/70 border border-[#E8DDF0]">
                     <div className="text-xs text-[#593C68]">
-                      <span className="font-semibold">Categorías en tienda:</span>{' '}
+                      <span className="font-semibold">
+                        Categorías en tienda:
+                      </span>{' '}
                       {settings.showCategoryFilters && visibleCount > 0
                         ? `Mostrando ${visibleCount} de ${categories.length}`
                         : 'Ocultas para el cliente'}
@@ -601,10 +669,11 @@ export function AdminModal({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('categories')}
-                        className="text-xs font-semibold text-[#79538C] hover:text-[#593C68] underline underline-offset-2"
+                        onClick={startNewProduct}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#593C68] text-white text-xs font-semibold"
                       >
-                        Gestionar
+                        <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Subir producto</span>
                       </button>
                     </div>
                   </div>
@@ -655,11 +724,13 @@ export function AdminModal({
                             >
                               <span
                                 className={`inline-block h-3 w-3 rounded-full bg-white transition-transform ${
-                                  isAvailable ? 'translate-x-3.5' : 'translate-x-0.5'
+                                  isAvailable
+                                    ? 'translate-x-3.5'
+                                    : 'translate-x-0.5'
                                 }`}
                               />
                             </span>
-                            <span>{isAvailable ? 'En stock' : 'Agotado'}</span>
+                            <span>{isAvailable ? 'Visible' : 'Oculto'}</span>
                           </button>
 
                           <button
@@ -702,126 +773,156 @@ export function AdminModal({
 
               {activeTab === 'editor' && (
                 <form onSubmit={handleSaveProduct} className="space-y-4">
-                  {/* Essential Fields First: Name, Price, Category (+ quick hide/create), Stock */}
+                  {/* Step 1: Big Friendly Photo Picker */}
+                  <div className="rounded-2xl border-2 border-dashed border-[#C6A8D8] p-4 bg-[#F2EAF3]/40 text-center space-y-3">
+                    <label className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors shadow-sm">
+                      <Camera className="w-4 h-4" strokeWidth={1.75} />
+                      <span>Tocar aquí para subir foto</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleLocalImageUpload}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    {images.length > 0 && (
+                      <div className="flex items-center justify-center gap-2.5 overflow-x-auto pt-1">
+                        {images.map((src, idx) => (
+                          <div
+                            key={`${idx}-${src.slice(0, 20)}`}
+                            className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#C6A8D8] shrink-0 bg-white"
+                          >
+                            <img
+                              src={src}
+                              alt={`Foto ${idx + 1}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImages((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              aria-label="Quitar foto"
+                              className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#593C68]/85 text-white flex items-center justify-center"
+                            >
+                              <X className="w-3 h-3" strokeWidth={2} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex gap-2 max-w-md mx-auto">
+                      <input
+                        type="url"
+                        value={imageUrlInput}
+                        onChange={(e) => setImageUrlInput(e.target.value)}
+                        placeholder="O pega un enlace de foto (https://...)"
+                        className="flex-1 h-9 px-3 rounded-full bg-white border border-[#E8DDF0] text-xs text-[#593C68]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddImageUrl}
+                        className="px-3.5 h-9 rounded-full bg-white border border-[#C6A8D8] text-[#593C68] text-xs font-medium"
+                      >
+                        Agregar
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Step 2 & 3: Name & Price (Super Simple) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                        Nombre de la pieza
+                        Nombre del producto
                       </label>
                       <input
                         type="text"
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Ej. Llavero Jardín Violeta"
-                        className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs sm:text-sm text-[#593C68]"
+                        placeholder="Ej. Collar Amatista"
+                        className="w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68]"
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                        Precio (CLP)
+                        Precio ($ CLP)
                       </label>
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         required
                         value={priceClp}
                         onChange={(e) => setPriceClp(e.target.value)}
-                        className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs sm:text-sm text-[#593C68] tabular-nums"
+                        placeholder="19990"
+                        className="w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm font-semibold text-[#593C68] tabular-nums"
                       />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-semibold text-[#593C68]">
-                          Categoría
-                        </label>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onToggleCategoryVisibility(selectedCategoryMeta.id)
-                            }
-                            title="Mostrar u ocultar esta categoría en la tienda"
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#79538C] hover:text-[#593C68]"
-                          >
-                            {selectedCategoryMeta.visible ? (
-                              <>
-                                <Eye className="w-3 h-3" strokeWidth={1.75} />
-                                <span>Visible</span>
-                              </>
-                            ) : (
-                              <>
-                                <EyeOff className="w-3 h-3" strokeWidth={1.75} />
-                                <span>Oculta</span>
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setInlineNewCatOpen((prev) => !prev)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#593C68] hover:text-[#79538C]"
-                          >
-                            <FolderPlus className="w-3 h-3" strokeWidth={1.75} />
-                            <span>+ Nueva</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <select
-                        value={category}
-                        onChange={(e) => handleCategoryChange(e.target.value)}
-                        className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs sm:text-sm text-[#593C68]"
-                      >
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.label} {c.visible ? '' : '(Oculta)'}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                          Código SKU
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={sku}
-                          onChange={(e) => setSku(e.target.value)}
-                          placeholder="EG-C01"
-                          className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs sm:text-sm text-[#593C68] tabular-nums"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                          Stock
-                        </label>
-                        <select
-                          value={status}
-                          onChange={(e) =>
-                            setStatus(e.target.value as StockStatus)
-                          }
-                          className="w-full h-10 px-2.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
-                        >
-                          <option value="Disponible">Disponible</option>
-                          <option value="Pocas unidades">Pocas unidades</option>
-                          <option value="Agotado">Sin stock (oculto)</option>
-                        </select>
-                      </div>
                     </div>
                   </div>
 
-                  {/* Inline Quick Category Creator */}
+                  {/* Category Selector + Quick Show/Hide + Create */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-[#593C68]">
+                        Categoría
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onToggleCategoryVisibility(selectedCategoryMeta.id)
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#79538C] hover:text-[#593C68]"
+                        >
+                          {selectedCategoryMeta.visible ? (
+                            <>
+                              <Eye className="w-3 h-3" strokeWidth={1.75} />
+                              <span>Visible en tienda</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3 h-3" strokeWidth={1.75} />
+                              <span>Oculta en tienda</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInlineNewCatOpen((prev) => !prev)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#593C68] hover:text-[#79538C]"
+                        >
+                          <FolderPlus className="w-3 h-3" strokeWidth={1.75} />
+                          <span>+ Crear categoría</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <select
+                      value={category}
+                      onChange={(e) => handleCategoryChange(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68]"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label} {c.visible ? '' : '(Oculta)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   {inlineNewCatOpen && (
                     <div className="rounded-2xl border border-[#C6A8D8] bg-[#F2EAF3]/70 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-[#593C68]">
-                          Crear nueva categoría
+                          Nueva categoría
                         </span>
                         <button
                           type="button"
@@ -863,7 +964,9 @@ export function AdminModal({
                             <input
                               type="checkbox"
                               checked={newCatVisible}
-                              onChange={(e) => setNewCatVisible(e.target.checked)}
+                              onChange={(e) =>
+                                setNewCatVisible(e.target.checked)
+                              }
                             />
                             <span>Mostrar en tienda</span>
                           </label>
@@ -879,105 +982,56 @@ export function AdminModal({
                     </div>
                   )}
 
-                  {/* Image uploader + URL + Preview */}
-                  <div className="rounded-2xl border border-[#E8DDF0] p-3.5 space-y-3 bg-[#F2EAF3]/35">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#593C68]">
-                        Fotos del producto (primera = portada)
-                      </span>
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#C6A8D8] text-xs font-medium text-[#593C68] hover:bg-[#E8DDF0]/50 cursor-pointer">
-                        <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
-                        <span>Subir foto</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={handleLocalImageUpload}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="url"
-                        value={imageUrlInput}
-                        onChange={(e) => setImageUrlInput(e.target.value)}
-                        placeholder="O pega URL de imagen (https://...)"
-                        className="flex-1 h-9 px-3 rounded-xl bg-white border border-[#E8DDF0] text-xs text-[#593C68]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddImageUrl}
-                        className="px-3.5 h-9 rounded-xl bg-[#593C68] text-white text-xs font-medium"
-                      >
-                        Agregar URL
-                      </button>
-                    </div>
-
-                    {images.length > 0 && (
-                      <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-                        {images.map((src, idx) => (
-                          <div
-                            key={`${idx}-${src.slice(0, 20)}`}
-                            className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#C6A8D8] shrink-0 bg-white"
-                          >
-                            <img
-                              src={src}
-                              alt={`Vista previa ${idx + 1}`}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setImages((prev) =>
-                                  prev.filter((_, i) => i !== idx)
-                                )
-                              }
-                              aria-label="Quitar foto"
-                              className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#593C68]/85 text-white flex items-center justify-center"
-                            >
-                              <X className="w-3 h-3" strokeWidth={2} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Quick description + optional collapsible technical fields */}
-                  <div>
-                    <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                      Descripción breve (opcional)
-                    </label>
-                    <input
-                      type="text"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="1 frase corta para el cliente..."
-                      className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
-                    />
-                  </div>
-
+                  {/* Optional extra details collapsed so loading a product is effortless */}
                   <div className="border border-[#E8DDF0] rounded-2xl overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => setShowTechDetails((prev) => !prev)}
+                      onClick={() => setShowOptionalDetails((prev) => !prev)}
                       className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[#F2EAF3]/60 text-xs font-semibold text-[#593C68]"
                     >
-                      <span>Detalles adicionales (material, medidas, etiqueta)</span>
+                      <span>Detalles opcionales (código, stock, medidas)</span>
                       <ChevronDown
                         className={`w-4 h-4 transition-transform ${
-                          showTechDetails ? 'rotate-180' : ''
+                          showOptionalDetails ? 'rotate-180' : ''
                         }`}
                         strokeWidth={1.5}
                       />
                     </button>
 
-                    {showTechDetails && (
+                    {showOptionalDetails && (
                       <div className="p-3.5 space-y-3 bg-white">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-[#593C68] mb-1">
+                              Código SKU
+                            </label>
+                            <input
+                              type="text"
+                              value={sku}
+                              onChange={(e) => setSku(e.target.value)}
+                              className="w-full h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68] tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-[#593C68] mb-1">
+                              Stock
+                            </label>
+                            <select
+                              value={status}
+                              onChange={(e) =>
+                                setStatus(e.target.value as StockStatus)
+                              }
+                              className="w-full h-9 px-2.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
+                            >
+                              <option value="Disponible">Disponible</option>
+                              <option value="Pocas unidades">
+                                Pocas unidades
+                              </option>
+                              <option value="Agotado">
+                                Sin stock (oculto)
+                              </option>
+                            </select>
+                          </div>
                           <div>
                             <label className="block text-xs font-semibold text-[#593C68] mb-1">
                               Etiqueta
@@ -987,7 +1041,7 @@ export function AdminModal({
                               onChange={(e) =>
                                 setOrigin(e.target.value as OriginBadge)
                               }
-                              className="w-full h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
+                              className="w-full h-9 px-2.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
                             >
                               <option value="Selección Engarzadas">
                                 Selección Engarzadas
@@ -995,42 +1049,42 @@ export function AdminModal({
                               <option value="Hecho a mano">Hecho a mano</option>
                             </select>
                           </div>
-                          <div className="flex items-end pb-1.5">
-                            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#593C68] cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={featured}
-                                onChange={(e) => setFeatured(e.target.checked)}
-                                className="rounded border-[#C6A8D8] text-[#593C68]"
-                              />
-                              <span>Destacar al inicio</span>
-                            </label>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                              Material
-                            </label>
-                            <input
-                              type="text"
-                              value={material}
-                              onChange={(e) => setMaterial(e.target.value)}
-                              placeholder="Plata / Resina epóxica..."
-                              className="w-full h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                              Medidas
-                            </label>
-                            <input
-                              type="text"
-                              value={dimensions}
-                              onChange={(e) => setDimensions(e.target.value)}
-                              placeholder="Cadena 45 cm · Dije 2 cm"
-                              className="w-full h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
-                            />
-                          </div>
                         </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            type="text"
+                            value={material}
+                            onChange={(e) => setMaterial(e.target.value)}
+                            placeholder="Material (opcional)"
+                            className="h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
+                          />
+                          <input
+                            type="text"
+                            value={dimensions}
+                            onChange={(e) => setDimensions(e.target.value)}
+                            placeholder="Medidas (opcional)"
+                            className="h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
+                          />
+                        </div>
+
+                        <input
+                          type="text"
+                          value={description}
+                          onChange={(e) => setDescription(e.target.value)}
+                          placeholder="Descripción corta (opcional)"
+                          className="w-full h-9 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
+                        />
+
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-[#593C68] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={featured}
+                            onChange={(e) => setFeatured(e.target.checked)}
+                            className="rounded border-[#C6A8D8] text-[#593C68]"
+                          />
+                          <span>Mostrar primero (destacado)</span>
+                        </label>
                       </div>
                     )}
                   </div>
@@ -1045,7 +1099,7 @@ export function AdminModal({
                     </button>
                     <button
                       type="submit"
-                      className="px-6 py-2.5 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs sm:text-sm font-semibold transition-colors"
+                      className="px-6 py-3 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-sm font-semibold transition-colors"
                     >
                       {editingId ? 'Guardar cambios' : 'Publicar producto'}
                     </button>
@@ -1055,55 +1109,51 @@ export function AdminModal({
 
               {activeTab === 'categories' && (
                 <div className="space-y-5">
-                  {/* Global Visibility Switch */}
                   <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#E8DDF0]/50 border border-[#C6A8D8]/50">
                     <div>
                       <p className="text-sm font-semibold text-[#593C68]">
-                        Mostrar barra de categorías al cliente
+                        Mostrar categorías al cliente
                       </p>
                       <p className="text-xs text-[#79538C]">
-                        Si la apagas, el cliente ve directamente todos los
-                        productos sin filtros arriba.
+                        Si la apagas, el cliente ve todas las piezas juntas sin
+                        botones arriba.
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={settings.showCategoryFilters}
-                        onClick={() =>
-                          onUpdateSettings({
-                            showCategoryFilters: !settings.showCategoryFilters,
-                          })
-                        }
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#C6A8D8] text-xs font-semibold text-[#593C68]"
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.showCategoryFilters}
+                      onClick={() =>
+                        onUpdateSettings({
+                          showCategoryFilters: !settings.showCategoryFilters,
+                        })
+                      }
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#C6A8D8] text-xs font-semibold text-[#593C68]"
+                    >
+                      <span
+                        className={`relative inline-flex h-4.5 w-8 items-center rounded-full transition-colors ${
+                          settings.showCategoryFilters
+                            ? 'bg-[#593C68]'
+                            : 'bg-[#C6A8D8]/70'
+                        }`}
                       >
                         <span
-                          className={`relative inline-flex h-4.5 w-8 items-center rounded-full transition-colors ${
+                          className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
                             settings.showCategoryFilters
-                              ? 'bg-[#593C68]'
-                              : 'bg-[#C6A8D8]/70'
+                              ? 'translate-x-4'
+                              : 'translate-x-0.5'
                           }`}
-                        >
-                          <span
-                            className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                              settings.showCategoryFilters
-                                ? 'translate-x-4'
-                                : 'translate-x-0.5'
-                            }`}
-                          />
-                        </span>
-                        <span>
-                          {settings.showCategoryFilters ? 'Activa' : 'Oculta'}
-                        </span>
-                      </button>
-                    </div>
+                        />
+                      </span>
+                      <span>
+                        {settings.showCategoryFilters ? 'Activas' : 'Ocultas'}
+                      </span>
+                    </button>
                   </div>
 
-                  {/* Quick Bulk Actions */}
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-display text-xl font-semibold text-[#593C68]">
-                      Tus categorías
+                      Categorías
                     </h3>
                     <div className="flex items-center gap-2">
                       <button
@@ -1130,7 +1180,6 @@ export function AdminModal({
                     </div>
                   </div>
 
-                  {/* Category List */}
                   <div className="space-y-2.5">
                     {categories.map((cat) => {
                       const count = products.filter(
@@ -1177,7 +1226,7 @@ export function AdminModal({
                                   {cat.label}
                                 </p>
                                 <p className="text-[11px] text-[#79538C] tabular-nums">
-                                  Prefijo {cat.codePrefix} · {count}{' '}
+                                  {count}{' '}
                                   {count === 1 ? 'producto' : 'productos'}
                                 </p>
                               </>
@@ -1238,7 +1287,6 @@ export function AdminModal({
                     })}
                   </div>
 
-                  {/* Create New Category Form */}
                   <form
                     onSubmit={(e) => handleCreateCategory(false, e)}
                     className="rounded-2xl border border-[#E8DDF0] p-4 space-y-3 bg-white"
@@ -1301,18 +1349,18 @@ export function AdminModal({
                     className="rounded-2xl border border-[#E8DDF0] p-4 sm:p-5 space-y-3.5"
                   >
                     <h3 className="font-display text-xl font-semibold text-[#593C68]">
-                      WhatsApp y acceso
+                      Canales de la tienda y acceso OTP
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                          Número WhatsApp (Chile)
+                          WhatsApp de la tienda (y OTP)
                         </label>
                         <input
                           type="text"
                           value={waInput}
                           onChange={(e) => setWaInput(e.target.value)}
-                          placeholder="+56 9 1234 5678"
+                          placeholder="+56999272083"
                           className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68] tabular-nums"
                         />
                       </div>
@@ -1330,12 +1378,13 @@ export function AdminModal({
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                          Clave Admin
+                          TikTok
                         </label>
                         <input
                           type="text"
-                          value={newPinInput}
-                          onChange={(e) => setNewPinInput(e.target.value)}
+                          value={tkInput}
+                          onChange={(e) => setTkInput(e.target.value)}
+                          placeholder="@engarzadas.cl"
                           className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-xs text-[#593C68]"
                         />
                       </div>
@@ -1344,7 +1393,7 @@ export function AdminModal({
                       type="submit"
                       className="px-5 py-2.5 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs font-semibold transition-colors"
                     >
-                      Guardar
+                      Guardar cambios
                     </button>
                   </form>
 

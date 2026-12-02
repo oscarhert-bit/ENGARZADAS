@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminModal } from './components/AdminModal';
 import { CategoryFilters } from './components/CategoryFilters';
 import { Header } from './components/Header';
@@ -32,12 +32,51 @@ export default function App() {
     replaceCatalog,
     resetToSeedCatalog,
     updateSettings,
+    ready,
+    signedIn,
+    syncError,
+    signIn,
+    signOut,
   } = useCatalogStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
 
-  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const skuParam = params.get('pieza');
+      if (!skuParam) return null;
+      return (
+        products.find(
+          (p) =>
+            p.sku.toLowerCase() === skuParam.trim().toLowerCase() &&
+            p.status !== 'Agotado'
+        ) ?? null
+      );
+    } catch {
+      return null;
+    }
+  });
+  // Si el celular no tenía caché, la pieza del link (?pieza=SKU) se abre recién cuando llega el catálogo.
+  const deepLinkHandled = useRef(Boolean(detailProduct));
+  useEffect(() => {
+    if (!ready || deepLinkHandled.current) return;
+    deepLinkHandled.current = true;
+    try {
+      const skuParam = new URLSearchParams(window.location.search).get('pieza');
+      if (!skuParam) return;
+      const match = products.find(
+        (p) =>
+          p.sku.toLowerCase() === skuParam.trim().toLowerCase() &&
+          p.status !== 'Agotado'
+      );
+      if (match) setDetailProduct(match);
+    } catch {
+      // Ignorar link inválido
+    }
+  }, [ready, products]);
+
   const [selectionDrawerOpen, setSelectionDrawerOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
 
@@ -114,14 +153,20 @@ export default function App() {
           onSelectCategory={setActiveCategory}
         />
 
-        <ProductGrid
-          products={filteredProducts}
-          whatsappPhone={settings.whatsappPhone}
-          selectedIds={selectedIds}
-          onToggleSelect={toggleSelection}
-          onOpenDetail={(p) => setDetailProduct(p)}
-          onResetFilters={handleResetFilters}
-        />
+        {ready ? (
+          <ProductGrid
+            products={filteredProducts}
+            whatsappPhone={settings.whatsappPhone}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelection}
+            onOpenDetail={(p) => setDetailProduct(p)}
+            onResetFilters={handleResetFilters}
+          />
+        ) : (
+          <p className="py-16 text-center text-sm text-[#79538C]">
+            Cargando catálogo…
+          </p>
+        )}
       </main>
 
       <TrustAndFooter
@@ -158,6 +203,10 @@ export default function App() {
         products={products}
         categories={categories}
         settings={settings}
+        isSignedIn={signedIn}
+        syncError={syncError}
+        onSignIn={signIn}
+        onSignOut={signOut}
         onAddProduct={addProduct}
         onUpdateProduct={updateProduct}
         onToggleAvailability={toggleProductAvailability}
