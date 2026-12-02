@@ -38,7 +38,8 @@ export default function App() {
     ready,
     signedIn,
     syncError,
-    signIn,
+    requestLoginCode,
+    verifyLoginCode,
     signOut,
   } = useCatalogStore();
 
@@ -231,7 +232,8 @@ export default function App() {
         settings={settings}
         isSignedIn={signedIn}
         syncError={syncError}
-        onSignIn={signIn}
+        onRequestCode={requestLoginCode}
+        onVerifyCode={verifyLoginCode}
         onSignOut={signOut}
         onAddProduct={addProduct}
         onUpdateProduct={updateProduct}

@@ -20,7 +20,8 @@ import {
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { LeadsPanel } from './LeadsPanel';
-import { countPendingLeads } from '../lib/leadsApi';
+import type { LoginTarget } from '../hooks/useCatalogStore';
+import { countPendingLeads, normalizeChileanMobile } from '../lib/leadsApi';
 import { RESIN_CARE_DEFAULT, SILVER_CARE_DEFAULT } from '../data/seedCatalog';
 import {
   CategoryConfig,
@@ -45,7 +46,8 @@ interface AdminModalProps {
   settings: StoreSettings;
   isSignedIn: boolean;
   syncError: string;
-  onSignIn: (email: string, password: string) => Promise<string | null>;
+  onRequestCode: (target: LoginTarget) => Promise<string | null>;
+  onVerifyCode: (target: LoginTarget, code: string) => Promise<string | null>;
   onSignOut: () => Promise<void>;
   onAddProduct: (product: Omit<Product, 'id' | 'createdAt'>) => void;
   onUpdateProduct: (product: Product) => void;
@@ -113,7 +115,8 @@ export function AdminModal({
   settings,
   isSignedIn,
   syncError,
-  onSignIn,
+  onRequestCode,
+  onVerifyCode,
   onSignOut,
   onAddProduct,
   onUpdateProduct,
@@ -131,8 +134,14 @@ export function AdminModal({
   onClose,
 }: AdminModalProps) {
   const unlocked = isSignedIn;
+  const whatsappLogin = import.meta.env.VITE_WHATSAPP_LOGIN === 'true';
+  const [loginMode, setLoginMode] = useState<'email' | 'whatsapp'>(
+    whatsappLogin ? 'whatsapp' : 'email'
+  );
+  const [loginStep, setLoginStep] = useState<'ask' | 'code'>('ask');
   const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [codeInput, setCodeInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -206,27 +215,68 @@ export function AdminModal({
     setTimeout(() => setFeedback(''), 3500);
   };
 
+  const buildTarget = (): LoginTarget | null => {
+    if (loginMode === 'email') {
+      const email = emailInput.trim().toLowerCase();
+      return /^\S+@\S+\.\S+$/.test(email) ? { email } : null;
+    }
+    const n = normalizeChileanMobile(phoneInput);
+    return n ? { phone: `+${n}` } : null;
+  };
+
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!emailInput.trim() || !passwordInput) {
-      setAuthError('Escribe tu correo y tu contraseña.');
+    const target = buildTarget();
+    if (!target) {
+      setAuthError(
+        loginMode === 'email'
+          ? 'Escribe tu correo completo.'
+          : 'Escribe tu celular, por ejemplo 9 1234 5678.'
+      );
       return;
     }
     setAuthBusy(true);
-    const error = await onSignIn(emailInput.trim(), passwordInput);
+    if (loginStep === 'ask') {
+      const error = await onRequestCode(target);
+      setAuthBusy(false);
+      if (error) {
+        setAuthError(error);
+        return;
+      }
+      setAuthError('');
+      setCodeInput('');
+      setLoginStep('code');
+      return;
+    }
+    const code = codeInput.replace(/\D/g, '');
+    if (code.length < 6) {
+      setAuthBusy(false);
+      setAuthError('Escribe el código de 6 números que te llegó.');
+      return;
+    }
+    const error = await onVerifyCode(target, code);
     setAuthBusy(false);
     if (error) {
       setAuthError(error);
       return;
     }
     setAuthError('');
-    setPasswordInput('');
+    setCodeInput('');
+    setLoginStep('ask');
+  };
+
+  const backToAsk = () => {
+    setLoginStep('ask');
+    setCodeInput('');
+    setAuthError('');
   };
 
   const handleLogout = async () => {
     await onSignOut();
     setEmailInput('');
-    setPasswordInput('');
+    setPhoneInput('');
+    setCodeInput('');
+    setLoginStep('ask');
   };
 
   const startNewProduct = () => {
@@ -507,7 +557,7 @@ export function AdminModal({
           </div>
         </div>
 
-        {/* Acceso del administrador (correo y contraseña) */}
+        {/* Acceso de la administradora: código por WhatsApp o correo, sin contraseña */}
         {!unlocked ? (
           <div className="p-6 sm:p-8 max-w-md mx-auto w-full space-y-4">
             <form onSubmit={handleLogin} className="space-y-4">
@@ -521,52 +571,111 @@ export function AdminModal({
                 </p>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="admin-email-input"
-                  className="block text-xs font-semibold text-[#593C68]"
-                >
-                  Correo
-                </label>
-                <input
-                  id="admin-email-input"
-                  type="email"
-                  autoComplete="username"
-                  autoFocus
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
-                />
-              </div>
+              {whatsappLogin && loginStep === 'ask' && (
+                <div className="flex gap-1.5 justify-center">
+                  {(['whatsapp', 'email'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setLoginMode(m);
+                        setAuthError('');
+                      }}
+                      className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+                        loginMode === m
+                          ? 'bg-[#593C68] text-white'
+                          : 'bg-[#F2EAF3] text-[#593C68] hover:bg-[#E8DDF0]'
+                      }`}
+                    >
+                      {m === 'whatsapp' ? 'WhatsApp' : 'Correo'}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="admin-password-input"
-                  className="block text-xs font-semibold text-[#593C68]"
-                >
-                  Contraseña
-                </label>
-                <input
-                  id="admin-password-input"
-                  type="password"
-                  autoComplete="current-password"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
-                />
-                {authError && (
-                  <p className="text-xs text-rose-700 font-medium">
-                    {authError}
+              {loginStep === 'ask' ? (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="admin-login-input"
+                    className="block text-xs font-semibold text-[#593C68]"
+                  >
+                    {loginMode === 'email' ? 'Tu correo' : 'Tu celular'}
+                  </label>
+                  {loginMode === 'email' ? (
+                    <input
+                      id="admin-login-input"
+                      type="email"
+                      autoComplete="email"
+                      autoFocus
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
+                    />
+                  ) : (
+                    <input
+                      id="admin-login-input"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      autoFocus
+                      placeholder="9 1234 5678"
+                      value={phoneInput}
+                      onChange={(e) => setPhoneInput(e.target.value)}
+                      className="w-full h-11 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
+                    />
+                  )}
+                  <p className="text-xs text-[#79538C]">
+                    Te enviaremos un código de 6 números{' '}
+                    {loginMode === 'email' ? 'a tu correo' : 'por WhatsApp'}.
+                    No necesitas contraseña.
                   </p>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="admin-code-input"
+                    className="block text-xs font-semibold text-[#593C68]"
+                  >
+                    Código de 6 números
+                  </label>
+                  <input
+                    id="admin-code-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={8}
+                    value={codeInput}
+                    onChange={(e) => setCodeInput(e.target.value)}
+                    className="w-full h-12 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-lg tracking-[0.4em] text-center text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
+                  />
+                  <p className="text-xs text-[#79538C]">
+                    Lo enviamos {loginMode === 'email' ? 'a tu correo (revisa también spam)' : 'a tu WhatsApp'}.{' '}
+                    <button
+                      type="button"
+                      onClick={backToAsk}
+                      className="underline font-semibold"
+                    >
+                      Cambiar o reenviar
+                    </button>
+                  </p>
+                </div>
+              )}
+
+              {authError && (
+                <p className="text-xs text-rose-700 font-medium">{authError}</p>
+              )}
 
               <button
                 type="submit"
                 disabled={authBusy}
                 className="w-full py-3 rounded-full bg-[#593C68] hover:bg-[#79538C] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
               >
-                {authBusy ? 'Entrando…' : 'Entrar'}
+                {authBusy
+                  ? 'Un momento…'
+                  : loginStep === 'ask'
+                    ? 'Enviarme el código'
+                    : 'Entrar'}
               </button>
             </form>
           </div>

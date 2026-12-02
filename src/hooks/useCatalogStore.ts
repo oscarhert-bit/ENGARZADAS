@@ -90,6 +90,8 @@ function loadSelection(): string[] {
   }
 }
 
+export type LoginTarget = { email: string } | { phone: string };
+
 export function useCatalogStore() {
   const [products, setProducts] = useState<Product[]>(loadProducts);
   const [categories, setCategories] = useState<CategoryConfig[]>(loadCategories);
@@ -163,14 +165,35 @@ export function useCatalogStore() {
     [refreshFromServer]
   );
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      return error.message.toLowerCase().includes('invalid')
-        ? 'Correo o contraseña incorrectos.'
-        : 'No se pudo iniciar sesión. Intenta de nuevo.';
+  const requestLoginCode = useCallback(async (target: LoginTarget) => {
+    const { error } =
+      'email' in target
+        ? await supabase.auth.signInWithOtp({
+            email: target.email,
+            options: { shouldCreateUser: false },
+          })
+        : await supabase.auth.signInWithOtp({
+            phone: target.phone,
+            options: { shouldCreateUser: false, channel: 'whatsapp' },
+          });
+    if (!error) return null;
+    const msg = error.message.toLowerCase();
+    if (msg.includes('signup') || msg.includes('not found') || msg.includes('not allowed')) {
+      return 'Ese dato no tiene acceso de administradora.';
     }
-    return null;
+    if (msg.includes('rate') || msg.includes('seconds') || msg.includes('too many')) {
+      return 'Espera un minuto antes de pedir otro código.';
+    }
+    return 'No se pudo enviar el código. Intenta de nuevo en un momento.';
+  }, []);
+
+  const verifyLoginCode = useCallback(async (target: LoginTarget, code: string) => {
+    const { error } =
+      'email' in target
+        ? await supabase.auth.verifyOtp({ email: target.email, token: code, type: 'email' })
+        : await supabase.auth.verifyOtp({ phone: target.phone, token: code, type: 'sms' });
+    if (!error) return null;
+    return 'El código no es correcto o ya venció. Pide uno nuevo.';
   }, []);
 
   const signOut = useCallback(async () => {
@@ -407,7 +430,8 @@ export function useCatalogStore() {
     ready,
     signedIn,
     syncError,
-    signIn,
+    requestLoginCode,
+    verifyLoginCode,
     signOut,
   };
 }
