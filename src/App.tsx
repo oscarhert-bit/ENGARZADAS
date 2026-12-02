@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminModal } from './components/AdminModal';
 import { CategoryFilters } from './components/CategoryFilters';
 import { Header } from './components/Header';
+import { HelpBubble } from './components/HelpBubble';
+import { NotifyModal, NotifyTarget } from './components/NotifyModal';
 import { Hero } from './components/Hero';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ProductGrid } from './components/ProductGrid';
@@ -23,6 +25,7 @@ export default function App() {
     addProduct,
     updateProduct,
     toggleProductAvailability,
+    setProductStatus,
     deleteProduct,
     addCategory,
     updateCategory,
@@ -42,6 +45,9 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
 
+  const [notifyTarget, setNotifyTarget] = useState<NotifyTarget | null>(null);
+  const openNotifyFor = (p: Product) =>
+    setNotifyTarget({ interest: 'reposicion', productSku: p.sku, productName: p.name });
   const [detailProduct, setDetailProduct] = useState<Product | null>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -100,7 +106,7 @@ export default function App() {
     const query = searchQuery.trim().toLowerCase();
 
     const filtered = products.filter((item) => {
-      // Storefront exhibits only available items (no on-order / out-of-stock display)
+      // 'Agotado' = oculta. Reservado y Vendido se muestran con su etiqueta.
       if (item.status === 'Agotado') {
         return false;
       }
@@ -117,6 +123,10 @@ export default function App() {
 
     const sorted = [...filtered];
     sorted.sort((a, b) => {
+      // Las piezas vendidas quedan visibles pero al final
+      const aSold = a.status === 'Vendido';
+      const bSold = b.status === 'Vendido';
+      if (aSold !== bSold) return aSold ? 1 : -1;
       if (a.featured !== b.featured) return a.featured ? -1 : 1;
       return a.sku.localeCompare(b.sku);
     });
@@ -160,6 +170,7 @@ export default function App() {
             selectedIds={selectedIds}
             onToggleSelect={toggleSelection}
             onOpenDetail={(p) => setDetailProduct(p)}
+            onNotify={openNotifyFor}
             onResetFilters={handleResetFilters}
           />
         ) : (
@@ -172,11 +183,23 @@ export default function App() {
       <TrustAndFooter
         settings={settings}
         onOpenAdmin={() => setAdminOpen(true)}
+        onOpenNotify={() => setNotifyTarget({ interest: 'nuevas' })}
       />
 
       <SelectionBar
         count={selectedProducts.length}
         onOpenDrawer={() => setSelectionDrawerOpen(true)}
+      />
+
+      <HelpBubble
+        whatsappPhone={settings.whatsappPhone}
+        viewingLabel={
+          activeDetailProduct
+            ? `${activeDetailProduct.name} (Cód: ${activeDetailProduct.sku})`
+            : undefined
+        }
+        selectionLabels={selectedProducts.map((p) => `${p.name} (${p.sku})`)}
+        raised={selectedProducts.length > 0}
       />
 
       <ProductDetailModal
@@ -186,8 +209,11 @@ export default function App() {
           activeDetailProduct ? selectedIds.includes(activeDetailProduct.id) : false
         }
         onToggleSelect={toggleSelection}
+        onNotify={openNotifyFor}
         onClose={() => setDetailProduct(null)}
       />
+
+      <NotifyModal target={notifyTarget} onClose={() => setNotifyTarget(null)} />
 
       <SelectionDrawer
         isOpen={selectionDrawerOpen}
@@ -210,6 +236,7 @@ export default function App() {
         onAddProduct={addProduct}
         onUpdateProduct={updateProduct}
         onToggleAvailability={toggleProductAvailability}
+        onSetStatus={setProductStatus}
         onDeleteProduct={deleteProduct}
         onAddCategory={addCategory}
         onUpdateCategory={updateCategory}

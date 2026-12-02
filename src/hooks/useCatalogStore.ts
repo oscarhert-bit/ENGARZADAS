@@ -9,6 +9,7 @@ import {
   Product,
   StockStatus,
   StoreSettings,
+  isPurchasable,
 } from '../types/catalog';
 import {
   fetchCatalog,
@@ -256,6 +257,19 @@ export function useCatalogStore() {
     });
   }, [runWrite]);
 
+  const setProductStatus = useCallback((productId: string, status: StockStatus) => {
+    const current = productsRef.current.find((item) => item.id === productId);
+    if (!current || current.status === status) return;
+    const next = { ...current, status };
+    setProducts((prev) => prev.map((item) => (item.id === productId ? next : item)));
+    if (!isPurchasable(status)) {
+      setSelectedIds((prev) => prev.filter((id) => id !== productId));
+    }
+    runWrite(async () => {
+      await saveProduct(next);
+    });
+  }, [runWrite]);
+
   const deleteProduct = useCallback((productId: string) => {
     setProducts((prev) => prev.filter((item) => item.id !== productId));
     setSelectedIds((prev) => prev.filter((id) => id !== productId));
@@ -365,7 +379,9 @@ export function useCatalogStore() {
     runWrite(() => saveSettings(merged));
   }, [runWrite]);
 
-  const selectedProducts = products.filter((p) => selectedIds.includes(p.id));
+  const selectedProducts = products.filter(
+    (p) => selectedIds.includes(p.id) && isPurchasable(p.status)
+  );
 
   return {
     products,
@@ -378,6 +394,7 @@ export function useCatalogStore() {
     addProduct,
     updateProduct,
     toggleProductAvailability,
+    setProductStatus,
     deleteProduct,
     addCategory,
     updateCategory,

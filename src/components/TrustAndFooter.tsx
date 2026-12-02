@@ -1,4 +1,4 @@
-import { Instagram, Lock, MessageCircle, Music2 } from 'lucide-react';
+import { Bell, Instagram, Lock, MessageCircle, Music2 } from 'lucide-react';
 import { StoreSettings } from '../types/catalog';
 import {
   formatWhatsappDisplay,
@@ -8,11 +8,13 @@ import {
 interface TrustAndFooterProps {
   settings: StoreSettings;
   onOpenAdmin: () => void;
+  onOpenNotify: () => void;
 }
 
 export function TrustAndFooter({
   settings,
   onOpenAdmin,
+  onOpenNotify,
 }: TrustAndFooterProps) {
   const cleanPhone = normalizeWhatsappNumber(settings.whatsappPhone);
   const directWhatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
@@ -39,6 +41,15 @@ export function TrustAndFooter({
         <p className="text-xs sm:text-sm text-[#593C68] font-medium">
           Empaque listo para regalar · Envíos a todo Chile · Garantía 6 meses
         </p>
+
+        <button
+          type="button"
+          onClick={onOpenNotify}
+          className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-full border border-[#C6A8D8] bg-white hover:bg-[#F2EAF3] text-xs sm:text-sm font-semibold text-[#593C68] transition-colors"
+        >
+          <Bell className="w-4 h-4" strokeWidth={1.75} />
+          <span>Avísame de piezas nuevas y reposiciones</span>
+        </button>
 
         {/* Visible & Clickable Official Channels */}
         <div className="flex flex-wrap items-center justify-center gap-2.5">

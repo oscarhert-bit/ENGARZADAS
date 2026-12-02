@@ -1,6 +1,15 @@
 export type ProductCategory = string;
 
-export type StockStatus = 'Disponible' | 'Pocas unidades' | 'Agotado';
+export type StockStatus =
+  | 'Disponible'
+  | 'Pocas unidades'
+  | 'Reservado'
+  | 'Vendido'
+  | 'Agotado';
+
+/** Se puede pedir por WhatsApp / sumar a la selección. */
+export const isPurchasable = (status: StockStatus): boolean =>
+  status === 'Disponible' || status === 'Pocas unidades';
 
 export type OriginBadge = 'Hecho a mano' | 'Selección Engarzadas';
 

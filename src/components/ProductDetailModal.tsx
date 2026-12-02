@@ -1,6 +1,6 @@
-import { Check, Gem, MessageCircle, Plus, X } from 'lucide-react';
+import { Bell, Check, Gem, MessageCircle, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Product } from '../types/catalog';
+import { Product, isPurchasable } from '../types/catalog';
 import { buildSingleProductWhatsappUrl, formatClp } from '../utils/formatters';
 
 interface ProductDetailModalProps {
@@ -8,6 +8,7 @@ interface ProductDetailModalProps {
   whatsappPhone: string;
   isSelected: boolean;
   onToggleSelect: (id: string) => void;
+  onNotify: (product: Product) => void;
   onClose: () => void;
 }
 
@@ -16,6 +17,7 @@ export function ProductDetailModal({
   whatsappPhone,
   isSelected,
   onToggleSelect,
+  onNotify,
   onClose,
 }: ProductDetailModalProps) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -136,6 +138,11 @@ export function ProductDetailModal({
                 <span className="font-sans-ui font-semibold text-2xl text-[#593C68] tabular-nums">
                   {formatClp(product.priceClp)}
                 </span>
+                {(product.status === 'Reservado' || product.status === 'Vendido') && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#593C68] text-white text-xs font-semibold">
+                    {product.status === 'Vendido' ? 'Vendida' : 'Reservada'}
+                  </span>
+                )}
                 {product.status === 'Pocas unidades' && (
                   <span className="text-xs font-medium text-[#79538C]">
                     Últimas unidades
@@ -164,6 +171,23 @@ export function ProductDetailModal({
                 )}
               </dl>
 
+              {!isPurchasable(product.status) ? (
+                <div className="mt-auto pt-5 flex flex-col gap-3">
+                  <p className="text-sm text-[#79538C]">
+                    {product.status === 'Vendido'
+                      ? 'Esta pieza ya encontró hogar 💜. Si quieres, te avisamos si vuelve o si llega algo parecido.'
+                      : 'Esta pieza está reservada por otra persona. Si no se concreta, volverá a estar disponible.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNotify(product)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-sm font-semibold transition-colors shadow-sm"
+                  >
+                    <Bell className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                    <span>Avísame si vuelve</span>
+                  </button>
+                </div>
+              ) : (
               <div className="mt-auto pt-5 flex flex-col gap-2">
                 <a
                   href={whatsappUrl}
@@ -197,6 +221,7 @@ export function ProductDetailModal({
                   )}
                 </button>
               </div>
+              )}
             </div>
           </div>
         </div>

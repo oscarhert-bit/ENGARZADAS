@@ -1,5 +1,6 @@
 import {
   Camera,
+  Bell,
   Check,
   ChevronDown,
   Download,
@@ -18,6 +19,8 @@ import {
   X,
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { LeadsPanel } from './LeadsPanel';
+import { countPendingLeads } from '../lib/leadsApi';
 import { RESIN_CARE_DEFAULT, SILVER_CARE_DEFAULT } from '../data/seedCatalog';
 import {
   CategoryConfig,
@@ -47,6 +50,7 @@ interface AdminModalProps {
   onAddProduct: (product: Omit<Product, 'id' | 'createdAt'>) => void;
   onUpdateProduct: (product: Product) => void;
   onToggleAvailability: (id: string) => void;
+  onSetStatus: (id: string, status: StockStatus) => void;
   onDeleteProduct: (id: string) => void;
   onAddCategory: (input: {
     label: string;
@@ -64,7 +68,7 @@ interface AdminModalProps {
   onClose: () => void;
 }
 
-type AdminTab = 'list' | 'editor' | 'categories' | 'settings';
+type AdminTab = 'list' | 'editor' | 'categories' | 'leads' | 'settings';
 
 function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -114,6 +118,7 @@ export function AdminModal({
   onAddProduct,
   onUpdateProduct,
   onToggleAvailability,
+  onSetStatus,
   onDeleteProduct,
   onAddCategory,
   onUpdateCategory,
@@ -132,6 +137,7 @@ export function AdminModal({
   const [authBusy, setAuthBusy] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('list');
+  const [pendingLeads, setPendingLeads] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmResetSeed, setConfirmResetSeed] = useState(false);
@@ -187,6 +193,11 @@ export function AdminModal({
       setEditingCatId(null);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !isSignedIn) return;
+    void countPendingLeads().then(setPendingLeads);
+  }, [isOpen, isSignedIn]);
 
   if (!isOpen) return null;
 
@@ -612,6 +623,18 @@ export function AdminModal({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab('leads')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
+                    activeTab === 'leads'
+                      ? 'bg-[#593C68] text-white'
+                      : 'bg-[#F2EAF3] text-[#593C68] hover:bg-[#E8DDF0]'
+                  }`}
+                >
+                  <Bell className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Interesadas{pendingLeads > 0 ? ` (${pendingLeads})` : ''}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('settings')}
                   className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
                     activeTab === 'settings'
@@ -709,7 +732,29 @@ export function AdminModal({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0 justify-end">
+                        <div className="flex items-center gap-2 shrink-0 justify-end flex-wrap">
+                          <select
+                            aria-label={`Estado de ${item.name}`}
+                            value={item.status === 'Agotado' ? 'Disponible' : item.status}
+                            disabled={item.status === 'Agotado'}
+                            onChange={(e) => {
+                              onSetStatus(item.id, e.target.value as StockStatus);
+                              showToast(`Marcada como ${e.target.value.toLowerCase()}`);
+                            }}
+                            className={`h-9 px-2.5 rounded-full border text-xs font-semibold disabled:opacity-40 ${
+                              item.status === 'Vendido'
+                                ? 'bg-[#593C68] text-white border-[#593C68]'
+                                : item.status === 'Reservado'
+                                  ? 'bg-[#E8DDF0] text-[#593C68] border-[#79538C]'
+                                  : 'bg-white text-[#593C68] border-[#E8DDF0]'
+                            }`}
+                          >
+                            <option value="Disponible">Disponible</option>
+                            <option value="Pocas unidades">Pocas unidades</option>
+                            <option value="Reservado">Reservado</option>
+                            <option value="Vendido">Vendido</option>
+                          </select>
+
                           <button
                             type="button"
                             role="switch"
@@ -1027,6 +1072,8 @@ export function AdminModal({
                               <option value="Pocas unidades">
                                 Pocas unidades
                               </option>
+                              <option value="Reservado">Reservado</option>
+                              <option value="Vendido">Vendido</option>
                               <option value="Agotado">
                                 Sin stock (oculto)
                               </option>
@@ -1342,6 +1389,10 @@ export function AdminModal({
                 </div>
               )}
 
+              {activeTab === 'leads' && (
+                <LeadsPanel onPendingChange={setPendingLeads} />
+              )}
+
               {activeTab === 'settings' && (
                 <div className="space-y-6">
                   <form
@@ -1349,12 +1400,12 @@ export function AdminModal({
                     className="rounded-2xl border border-[#E8DDF0] p-4 sm:p-5 space-y-3.5"
                   >
                     <h3 className="font-display text-xl font-semibold text-[#593C68]">
-                      Canales de la tienda y acceso OTP
+                      Canales de la tienda
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                          WhatsApp de la tienda (y OTP)
+                          WhatsApp de la tienda
                         </label>
                         <input
                           type="text"

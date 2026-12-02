@@ -1,6 +1,6 @@
-import { Check, Gem, MessageCircle, Plus } from 'lucide-react';
+import { Bell, Check, Gem, MessageCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Product } from '../types/catalog';
+import { Product, isPurchasable } from '../types/catalog';
 import { buildSingleProductWhatsappUrl, formatClp } from '../utils/formatters';
 
 interface ProductCardProps {
@@ -9,6 +9,7 @@ interface ProductCardProps {
   isSelected: boolean;
   onToggleSelect: (id: string) => void;
   onOpenDetail: (product: Product) => void;
+  onNotify: (product: Product) => void;
 }
 
 export function ProductCard({
@@ -17,10 +18,13 @@ export function ProductCard({
   isSelected,
   onToggleSelect,
   onOpenDetail,
+  onNotify,
 }: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
   const primaryImage = product.images[0] || '';
   const whatsappUrl = buildSingleProductWhatsappUrl(whatsappPhone, product);
+  const purchasable = isPurchasable(product.status);
+  const soldOrReserved = product.status === 'Reservado' || product.status === 'Vendido';
   const cornerLabel =
     product.origin === 'Hecho a mano' ? 'Hecho a mano ✨' : null;
 
@@ -41,7 +45,9 @@ export function ProductCard({
               onError={() => setImgError(true)}
               loading="lazy"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+                product.status === 'Vendido' ? 'opacity-60 grayscale-[35%]' : ''
+              }`}
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#E8DDF0] to-[#F2EAF3] text-[#79538C]">
@@ -53,6 +59,18 @@ export function ProductCard({
           )}
         </button>
 
+        {soldOrReserved && (
+          <span
+            className={`absolute bottom-2 left-2 px-3 py-1 rounded-full text-xs font-semibold shadow-sm pointer-events-none ${
+              product.status === 'Vendido'
+                ? 'bg-[#593C68] text-white'
+                : 'bg-white/95 text-[#593C68] border border-[#79538C]'
+            }`}
+          >
+            {product.status}
+          </span>
+        )}
+
         {cornerLabel && (
           <span className="hidden sm:inline-block absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium backdrop-blur-sm pointer-events-none bg-[#E8DDF0]/95 text-[#593C68] border border-[#C6A8D8]/50">
             {cornerLabel}
@@ -60,7 +78,7 @@ export function ProductCard({
         )}
 
         {/* Clear Readable Selection Toggle */}
-        <button
+        {purchasable && (<button
           type="button"
           onClick={() => onToggleSelect(product.id)}
           aria-label={
@@ -86,7 +104,7 @@ export function ProductCard({
               <span>Elegir</span>
             </>
           )}
-        </button>
+        </button>)}
       </div>
 
       {/* Product Info */}
@@ -110,16 +128,28 @@ export function ProductCard({
             {formatClp(product.priceClp)}
           </span>
 
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Comprar ${product.name} por WhatsApp`}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            <MessageCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-            <span>WhatsApp</span>
-          </a>
+          {purchasable ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Comprar ${product.name} por WhatsApp`}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#593C68] hover:bg-[#79538C] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              <span>WhatsApp</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNotify(product)}
+              aria-label={`Avisarme si ${product.name} vuelve a estar disponible`}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#E8DDF0] hover:bg-[#C6A8D8]/60 text-[#593C68] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+            >
+              <Bell className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              <span>Avísame</span>
+            </button>
+          )}
         </div>
       </div>
     </article>

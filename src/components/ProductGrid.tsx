@@ -8,6 +8,7 @@ interface ProductGridProps {
   selectedIds: string[];
   onToggleSelect: (id: string) => void;
   onOpenDetail: (product: Product) => void;
+  onNotify: (product: Product) => void;
   onResetFilters: () => void;
 }
 
@@ -17,6 +18,7 @@ export function ProductGrid({
   selectedIds,
   onToggleSelect,
   onOpenDetail,
+  onNotify,
   onResetFilters,
 }: ProductGridProps) {
   if (products.length === 0) {
@@ -59,6 +61,7 @@ export function ProductGrid({
             isSelected={selectedIds.includes(product.id)}
             onToggleSelect={onToggleSelect}
             onOpenDetail={onOpenDetail}
+            onNotify={onNotify}
           />
         ))}
       </div>
