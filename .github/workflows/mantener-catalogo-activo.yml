@@ -1,0 +1,18 @@
+# Visita el catálogo en Supabase una vez al día para que el plan gratis
+# no lo pause por falta de uso (Supabase pausa tras 7 días sin actividad).
+name: Mantener catálogo activo
+
+on:
+  schedule:
+    - cron: "17 13 * * *" # todos los días, ~10:17 en Chile
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar un producto
+        run: |
+          curl -fsS "https://cazaawgekamngsyidbbi.supabase.co/rest/v1/products?select=id&limit=1" \
+            -H "apikey: sb_publishable_G5GIe72BjAAKMEpUQ8EReQ_cKJ1sZlb" \
+            -H "Authorization: Bearer sb_publishable_G5GIe72BjAAKMEpUQ8EReQ_cKJ1sZlb"
