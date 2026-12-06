@@ -2,6 +2,7 @@ import { Bell, Check, Gem, MessageCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Product, isPurchasable } from '../types/catalog';
 import { buildSingleProductWhatsappUrl, formatClp } from '../utils/formatters';
+import { ShareButton } from './ShareButton';
 
 interface ProductCardProps {
   product: Product;
@@ -105,6 +106,8 @@ export function ProductCard({
             </>
           )}
         </button>)}
+
+        <ShareButton product={product} variant="icon" />
       </div>
 
       {/* Product Info */}

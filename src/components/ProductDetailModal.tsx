@@ -2,6 +2,7 @@ import { Bell, Check, Gem, MessageCircle, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Product, isPurchasable } from '../types/catalog';
 import { buildSingleProductWhatsappUrl, formatClp } from '../utils/formatters';
+import { ShareButton } from './ShareButton';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -186,6 +187,7 @@ export function ProductDetailModal({
                     <Bell className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                     <span>Avísame si vuelve</span>
                   </button>
+                  <ShareButton product={product} variant="full" />
                 </div>
               ) : (
               <div className="mt-auto pt-5 flex flex-col gap-2">
@@ -220,6 +222,8 @@ export function ProductDetailModal({
                     </>
                   )}
                 </button>
+
+                <ShareButton product={product} variant="full" />
               </div>
               )}
             </div>
