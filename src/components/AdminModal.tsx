@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCcw,
   Settings,
+  ShoppingBag,
   ShieldCheck,
   Trash2,
   Upload,
@@ -20,6 +21,8 @@ import {
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { LeadsPanel } from './LeadsPanel';
+import { SaleDialog } from './SaleDialog';
+import { SalesPanel } from './SalesPanel';
 import type { LoginTarget } from '../hooks/useCatalogStore';
 import { countPendingLeads, normalizeChileanMobile } from '../lib/leadsApi';
 import { RESIN_CARE_DEFAULT, SILVER_CARE_DEFAULT } from '../data/seedCatalog';
@@ -30,6 +33,7 @@ import {
   ProductCategory,
   StockStatus,
   StoreSettings,
+  isPurchasable,
 } from '../types/catalog';
 import {
   formatClp,
@@ -53,6 +57,8 @@ interface AdminModalProps {
   onUpdateProduct: (product: Product) => void;
   onToggleAvailability: (id: string) => void;
   onSetStatus: (id: string, status: StockStatus) => void;
+  /** Pieza ya actualizada por el servidor (venta, reserva o cancelación). */
+  onProductChanged: (product: Product) => void;
   onDeleteProduct: (id: string) => void;
   onAddCategory: (input: {
     label: string;
@@ -70,7 +76,7 @@ interface AdminModalProps {
   onClose: () => void;
 }
 
-type AdminTab = 'list' | 'editor' | 'categories' | 'leads' | 'settings';
+type AdminTab = 'list' | 'editor' | 'categories' | 'sales' | 'leads' | 'settings';
 
 function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -122,6 +128,7 @@ export function AdminModal({
   onUpdateProduct,
   onToggleAvailability,
   onSetStatus,
+  onProductChanged,
   onDeleteProduct,
   onAddCategory,
   onUpdateCategory,
@@ -160,6 +167,11 @@ export function AdminModal({
   const [name, setName] = useState('');
   const [priceClp, setPriceClp] = useState('');
   const [status, setStatus] = useState<StockStatus>('Disponible');
+  const [stockInput, setStockInput] = useState('');
+  const [saleTarget, setSaleTarget] = useState<{
+    product: Product;
+    status: 'Reservado' | 'Vendido';
+  } | null>(null);
   const [origin, setOrigin] = useState<OriginBadge>('Selección Engarzadas');
   const [featured, setFeatured] = useState(false);
   const [description, setDescription] = useState('');
@@ -279,6 +291,15 @@ export function AdminModal({
     setLoginStep('ask');
   };
 
+  /** Cambia las unidades de una pieza. En 0 queda «Vendido»; si vuelve a haber, «Disponible». */
+  const changeStock = (item: Product, next: number) => {
+    const n = Math.max(0, next);
+    let nextStatus = item.status;
+    if (n === 0 && isPurchasable(item.status)) nextStatus = 'Vendido';
+    if (n > 0 && (item.status === 'Vendido' || item.status === 'Agotado')) nextStatus = 'Disponible';
+    onUpdateProduct({ ...item, stock: n, status: nextStatus });
+  };
+
   const startNewProduct = () => {
     const defaultCat = categories[0]?.id || 'collares-plata';
     const meta = getCategoryMeta(defaultCat, categories);
@@ -288,6 +309,7 @@ export function AdminModal({
     setName('');
     setPriceClp('');
     setStatus('Disponible');
+    setStockInput('1');
     setOrigin(meta.defaultOrigin);
     setFeatured(false);
     setDescription('');
@@ -310,6 +332,7 @@ export function AdminModal({
     setName(product.name);
     setPriceClp(String(product.priceClp));
     setStatus(product.status);
+    setStockInput(product.stock == null ? '' : String(product.stock));
     setOrigin(product.origin);
     setFeatured(product.featured);
     setDescription(product.description);
@@ -412,6 +435,7 @@ export function AdminModal({
       category,
       priceClp: parsedPrice,
       status,
+      stock: stockInput.trim() === '' ? null : Math.max(0, Number.parseInt(stockInput.replace(/\D/g, ''), 10) || 0),
       origin,
       featured,
       description:
@@ -732,6 +756,18 @@ export function AdminModal({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab('sales')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
+                    activeTab === 'sales'
+                      ? 'bg-[#593C68] text-white'
+                      : 'bg-[#F2EAF3] text-[#593C68] hover:bg-[#E8DDF0]'
+                  }`}
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Ventas</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('leads')}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
                     activeTab === 'leads'
@@ -842,13 +878,46 @@ export function AdminModal({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0 justify-end flex-wrap">
+                          <div
+                            className="inline-flex items-center rounded-full border border-[#E8DDF0] bg-white text-[#593C68]"
+                            role="group"
+                            aria-label={`Unidades en stock de ${item.name}`}
+                          >
+                            <button
+                              type="button"
+                              disabled={item.stock == null || item.stock <= 0}
+                              onClick={() => changeStock(item, (item.stock ?? 0) - 1)}
+                              className="w-8 h-9 text-base font-semibold disabled:opacity-30"
+                              aria-label="Una unidad menos"
+                            >
+                              −
+                            </button>
+                            <span className="min-w-[3.2rem] text-center text-xs font-semibold tabular-nums">
+                              {item.stock == null ? 'Stock —' : `Stock ${item.stock}`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => changeStock(item, (item.stock ?? 0) + 1)}
+                              className="w-8 h-9 text-base font-semibold"
+                              aria-label="Una unidad más"
+                            >
+                              +
+                            </button>
+                          </div>
+
                           <select
                             aria-label={`Estado de ${item.name}`}
                             value={item.status === 'Agotado' ? 'Disponible' : item.status}
                             disabled={item.status === 'Agotado'}
                             onChange={(e) => {
-                              onSetStatus(item.id, e.target.value as StockStatus);
-                              showToast(`Marcada como ${e.target.value.toLowerCase()}`);
+                              const next = e.target.value as StockStatus;
+                              if (next === 'Reservado' || next === 'Vendido') {
+                                // Se abre la ficha para anotar a quién; el estado cambia al guardar.
+                                setSaleTarget({ product: item, status: next });
+                                return;
+                              }
+                              onSetStatus(item.id, next);
+                              showToast(`Marcada como ${next.toLowerCase()}`);
                             }}
                             className={`h-9 px-2.5 rounded-full border text-xs font-semibold disabled:opacity-40 ${
                               item.status === 'Vendido'
@@ -990,7 +1059,7 @@ export function AdminModal({
                   </div>
 
                   {/* Step 2 & 3: Name & Price (Super Simple) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr] gap-3.5">
                     <div>
                       <label className="block text-xs font-semibold text-[#593C68] mb-1">
                         Nombre del producto
@@ -1019,6 +1088,35 @@ export function AdminModal({
                         placeholder="19990"
                         className="w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm font-semibold text-[#593C68] tabular-nums"
                       />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="product-stock"
+                        className="block text-xs font-semibold text-[#593C68] mb-1"
+                      >
+                        Unidades en stock
+                      </label>
+                      <input
+                        id="product-stock"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Ej: 3"
+                        value={stockInput}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                          setStockInput(v);
+                          if (v === '') return;
+                          const n = Number.parseInt(v, 10);
+                          // En 0 la pieza queda «Vendido»; si vuelve a haber, «Disponible».
+                          if (n === 0 && isPurchasable(status)) setStatus('Vendido');
+                          if (n > 0 && (status === 'Vendido' || status === 'Agotado'))
+                            setStatus('Disponible');
+                        }}
+                        className="w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm font-semibold text-[#593C68] tabular-nums"
+                      />
+                      <p className="mt-1 text-[11px] text-[#79538C]">
+                        El cliente verá cuántas quedan. Vacío = no se muestra.
+                      </p>
                     </div>
                   </div>
 
@@ -1168,7 +1266,7 @@ export function AdminModal({
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-[#593C68] mb-1">
-                              Stock
+                              Estado
                             </label>
                             <select
                               value={status}
@@ -1498,6 +1596,10 @@ export function AdminModal({
                 </div>
               )}
 
+              {activeTab === 'sales' && (
+                <SalesPanel onProductChanged={onProductChanged} onToast={showToast} />
+              )}
+
               {activeTab === 'leads' && (
                 <LeadsPanel onPendingChange={setPendingLeads} />
               )}
@@ -1617,6 +1719,19 @@ export function AdminModal({
           </>
         )}
       </div>
+
+      {saleTarget && (
+        <SaleDialog
+          product={saleTarget.product}
+          initialStatus={saleTarget.status}
+          onClose={() => setSaleTarget(null)}
+          onDone={(updated, message) => {
+            onProductChanged(updated);
+            setSaleTarget(null);
+            showToast(message);
+          }}
+        />
+      )}
     </div>
   );
 }

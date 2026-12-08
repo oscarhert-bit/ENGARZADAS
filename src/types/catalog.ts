@@ -29,6 +29,8 @@ export interface Product {
   category: ProductCategory;
   priceClp: number;
   status: StockStatus;
+  /** Unidades disponibles. null = sin dato (no se muestra al cliente). */
+  stock?: number | null;
   origin: OriginBadge;
   featured: boolean;
   description: string;

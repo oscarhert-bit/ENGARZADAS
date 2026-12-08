@@ -1,5 +1,5 @@
 import { SEED_CATEGORIES } from '../data/seedCatalog';
-import { CategoryConfig, Product, ProductCategory } from '../types/catalog';
+import { CategoryConfig, Product, ProductCategory, isPurchasable } from '../types/catalog';
 
 export function getCategoryMeta(
   categoryId: ProductCategory,
@@ -134,4 +134,12 @@ export function slugifyCategory(label: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`
   );
+}
+
+/** Texto de stock para el cliente: solo si la pieza se puede pedir y hay un número cargado. */
+export function stockLabel(product: Product): string | null {
+  if (!isPurchasable(product.status)) return null;
+  const n = product.stock;
+  if (n == null || n < 1) return null;
+  return n === 1 ? 'Última unidad' : `${n} disponibles`;
 }

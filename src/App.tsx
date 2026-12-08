@@ -26,6 +26,7 @@ export default function App() {
     updateProduct,
     toggleProductAvailability,
     setProductStatus,
+    applyServerProduct,
     deleteProduct,
     addCategory,
     updateCategory,
@@ -239,6 +240,7 @@ export default function App() {
         onUpdateProduct={updateProduct}
         onToggleAvailability={toggleProductAvailability}
         onSetStatus={setProductStatus}
+        onProductChanged={applyServerProduct}
         onDeleteProduct={deleteProduct}
         onAddCategory={addCategory}
         onUpdateCategory={updateCategory}

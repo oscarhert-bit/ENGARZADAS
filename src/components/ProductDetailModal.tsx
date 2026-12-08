@@ -1,7 +1,7 @@
 import { Bell, Check, Gem, MessageCircle, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Product, isPurchasable } from '../types/catalog';
-import { buildSingleProductWhatsappUrl, formatClp } from '../utils/formatters';
+import { buildSingleProductWhatsappUrl, formatClp, stockLabel } from '../utils/formatters';
 import { ShareButton } from './ShareButton';
 
 interface ProductDetailModalProps {
@@ -144,10 +144,16 @@ export function ProductDetailModal({
                     {product.status === 'Vendido' ? 'Vendida' : 'Reservada'}
                   </span>
                 )}
-                {product.status === 'Pocas unidades' && (
-                  <span className="text-xs font-medium text-[#79538C]">
-                    Últimas unidades
+                {stockLabel(product) ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E8DDF0] text-[#593C68] border border-[#C6A8D8]/60 text-xs font-semibold">
+                    {stockLabel(product)}
                   </span>
+                ) : (
+                  product.status === 'Pocas unidades' && (
+                    <span className="text-xs font-medium text-[#79538C]">
+                      Últimas unidades
+                    </span>
+                  )
                 )}
               </div>
 

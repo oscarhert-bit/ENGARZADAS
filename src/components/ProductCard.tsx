@@ -1,7 +1,7 @@
 import { Bell, Check, Gem, MessageCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Product, isPurchasable } from '../types/catalog';
-import { buildSingleProductWhatsappUrl, formatClp } from '../utils/formatters';
+import { buildSingleProductWhatsappUrl, formatClp, stockLabel } from '../utils/formatters';
 import { ShareButton } from './ShareButton';
 
 interface ProductCardProps {
@@ -26,6 +26,7 @@ export function ProductCard({
   const whatsappUrl = buildSingleProductWhatsappUrl(whatsappPhone, product);
   const purchasable = isPurchasable(product.status);
   const soldOrReserved = product.status === 'Reservado' || product.status === 'Vendido';
+  const stockText = stockLabel(product);
   const cornerLabel =
     product.origin === 'Hecho a mano' ? 'Hecho a mano ✨' : null;
 
@@ -69,6 +70,12 @@ export function ProductCard({
             }`}
           >
             {product.status}
+          </span>
+        )}
+
+        {stockText && (
+          <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-sm pointer-events-none bg-white/95 text-[#593C68] border border-[#C6A8D8]/60">
+            {stockText}
           </span>
         )}
 

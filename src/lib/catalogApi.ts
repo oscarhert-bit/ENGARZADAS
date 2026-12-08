@@ -9,13 +9,14 @@ function fail(error: { message: string } | null): void {
 
 /* ---------- Conversión fila <-> objeto de la app ---------- */
 
-const toProduct = (r: any): Product => ({
+export const toProduct = (r: any): Product => ({
   id: r.id,
   sku: r.sku,
   name: r.name,
   category: r.category,
   priceClp: r.price_clp,
   status: r.status,
+  stock: r.stock ?? null,
   origin: r.origin,
   featured: r.featured,
   description: r.description,
@@ -34,6 +35,7 @@ const toProductRow = (p: Product) => ({
   category: p.category,
   price_clp: p.priceClp,
   status: p.status,
+  stock: p.stock ?? null,
   origin: p.origin,
   featured: p.featured,
   description: p.description,

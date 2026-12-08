@@ -293,6 +293,14 @@ export function useCatalogStore() {
     });
   }, [runWrite]);
 
+  /** Mete en pantalla una pieza que el servidor ya actualizó (por una venta, reserva o cancelación). */
+  const applyServerProduct = useCallback((updated: Product) => {
+    setProducts((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    if (!isPurchasable(updated.status)) {
+      setSelectedIds((prev) => prev.filter((id) => id !== updated.id));
+    }
+  }, []);
+
   const deleteProduct = useCallback((productId: string) => {
     setProducts((prev) => prev.filter((item) => item.id !== productId));
     setSelectedIds((prev) => prev.filter((id) => id !== productId));
@@ -418,6 +426,7 @@ export function useCatalogStore() {
     updateProduct,
     toggleProductAvailability,
     setProductStatus,
+    applyServerProduct,
     deleteProduct,
     addCategory,
     updateCategory,
