@@ -23,6 +23,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { LeadsPanel } from './LeadsPanel';
 import { SaleDialog } from './SaleDialog';
 import { SalesPanel } from './SalesPanel';
+import { InstallAdminApp } from './InstallAdminApp';
 import type { LoginTarget } from '../hooks/useCatalogStore';
 import { countPendingLeads, normalizeChileanMobile } from '../lib/leadsApi';
 import { RESIN_CARE_DEFAULT, SILVER_CARE_DEFAULT } from '../data/seedCatalog';
@@ -580,6 +581,8 @@ export function AdminModal({
             </button>
           </div>
         </div>
+
+        <InstallAdminApp />
 
         {/* Acceso de la administradora: código por WhatsApp o correo, sin contraseña */}
         {!unlocked ? (

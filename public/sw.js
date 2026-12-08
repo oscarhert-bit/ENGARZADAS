@@ -1,8 +1,8 @@
 /* Service worker de Engarzadas.
    - Navegación: red primero, y si no hay internet usa la copia guardada.
    - Archivos estáticos (JS, CSS, imágenes, fuentes): se guardan al primer uso. */
-const VERSION = 'engarzadas-v1';
-const SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const VERSION = 'engarzadas-v2';
+const SHELL = ['./', './manifest.webmanifest', './admin.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

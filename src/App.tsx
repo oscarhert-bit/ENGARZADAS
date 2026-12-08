@@ -86,7 +86,10 @@ export default function App() {
   }, [ready, products]);
 
   const [selectionDrawerOpen, setSelectionDrawerOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
+  // El enlace «?modo=admin» (app de la administradora) abre directo el panel.
+  const [adminOpen, setAdminOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('modo') === 'admin'
+  );
 
   const visibleCategories = useMemo(
     () => categories.filter((c) => c.visible),
