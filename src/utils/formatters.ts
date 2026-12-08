@@ -136,6 +136,14 @@ export function slugifyCategory(label: string): string {
   );
 }
 
+/** Unidades que siguen contadas en una pieza reservada (puede liberarse). */
+export function reservedStockLabel(product: Product): string | null {
+  if (product.status !== 'Reservado') return null;
+  const n = product.stock;
+  if (n == null || n < 1) return null;
+  return n === 1 ? '1 unidad' : `${n} unidades`;
+}
+
 /** Texto de stock para el cliente: solo si la pieza se puede pedir y hay un número cargado. */
 export function stockLabel(product: Product): string | null {
   if (!isPurchasable(product.status)) return null;

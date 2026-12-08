@@ -1,7 +1,7 @@
 import { Bell, Check, Gem, MessageCircle, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Product, isPurchasable } from '../types/catalog';
-import { buildSingleProductWhatsappUrl, formatClp, stockLabel } from '../utils/formatters';
+import { buildSingleProductWhatsappUrl, formatClp, reservedStockLabel, stockLabel } from '../utils/formatters';
 import { ShareButton } from './ShareButton';
 
 interface ProductDetailModalProps {
@@ -142,6 +142,7 @@ export function ProductDetailModal({
                 {(product.status === 'Reservado' || product.status === 'Vendido') && (
                   <span className="px-2.5 py-0.5 rounded-full bg-[#593C68] text-white text-xs font-semibold">
                     {product.status === 'Vendido' ? 'Vendida' : 'Reservada'}
+                    {reservedStockLabel(product) && ` · ${reservedStockLabel(product)}`}
                   </span>
                 )}
                 {stockLabel(product) ? (

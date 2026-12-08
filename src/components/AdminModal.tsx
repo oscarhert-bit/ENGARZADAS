@@ -1099,14 +1099,17 @@ export function AdminModal({
                       >
                         Unidades en stock
                       </label>
-                      <input
+                      <select
                         id="product-stock"
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Ej: 3"
-                        value={stockInput}
+                        value={
+                          stockInput === '' || /^([0-9]|10)$/.test(stockInput) ? stockInput : 'otra'
+                        }
                         onChange={(e) => {
-                          const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                          const v = e.target.value;
+                          if (v === 'otra') {
+                            setStockInput('11');
+                            return;
+                          }
                           setStockInput(v);
                           if (v === '') return;
                           const n = Number.parseInt(v, 10);
@@ -1115,10 +1118,29 @@ export function AdminModal({
                           if (n > 0 && (status === 'Vendido' || status === 'Agotado'))
                             setStatus('Disponible');
                         }}
-                        className="w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm font-semibold text-[#593C68] tabular-nums"
-                      />
+                        className="w-full h-11 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm font-semibold text-[#593C68] tabular-nums"
+                      >
+                        <option value="">Sin dato (no se muestra)</option>
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                          <option key={n} value={String(n)}>
+                            {n} {n === 1 ? 'unidad' : 'unidades'}
+                          </option>
+                        ))}
+                        <option value="otra">Más de 10…</option>
+                        <option value="0">0 (sin unidades)</option>
+                      </select>
+                      {stockInput !== '' && !/^([0-9]|10)$/.test(stockInput) && (
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          aria-label="Cantidad de unidades"
+                          value={stockInput}
+                          onChange={(e) => setStockInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                          className="mt-1.5 w-full h-11 px-3.5 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm font-semibold text-[#593C68] tabular-nums"
+                        />
+                      )}
                       <p className="mt-1 text-[11px] text-[#79538C]">
-                        El cliente verá cuántas quedan. Vacío = no se muestra.
+                        El cliente verá cuántas quedan. «Sin dato» = no se muestra.
                       </p>
                     </div>
                   </div>

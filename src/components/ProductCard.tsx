@@ -1,7 +1,7 @@
 import { Bell, Check, Gem, MessageCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Product, isPurchasable } from '../types/catalog';
-import { buildSingleProductWhatsappUrl, formatClp, stockLabel } from '../utils/formatters';
+import { buildSingleProductWhatsappUrl, formatClp, reservedStockLabel, stockLabel } from '../utils/formatters';
 import { ShareButton } from './ShareButton';
 
 interface ProductCardProps {
@@ -27,6 +27,7 @@ export function ProductCard({
   const purchasable = isPurchasable(product.status);
   const soldOrReserved = product.status === 'Reservado' || product.status === 'Vendido';
   const stockText = stockLabel(product);
+  const reservedUnits = reservedStockLabel(product);
   const cornerLabel =
     product.origin === 'Hecho a mano' ? 'Hecho a mano ✨' : null;
 
@@ -70,6 +71,7 @@ export function ProductCard({
             }`}
           >
             {product.status}
+            {reservedUnits && ` · ${reservedUnits}`}
           </span>
         )}
 
