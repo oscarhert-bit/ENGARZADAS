@@ -18,6 +18,7 @@ import { formatClp, formatWhatsappDisplay } from '../utils/formatters';
 
 interface SalesPanelProps {
   products: Product[];
+  onSetStock: (product: Product, units: number) => void;
   onProductChanged: (product: Product) => void;
   onToast: (message: string) => void;
 }
@@ -37,7 +38,7 @@ async function copyText(text: string): Promise<boolean> {
 const pill = (active: boolean) =>
   `px-3 py-1.5 rounded-full text-xs font-semibold ${active ? 'bg-[#593C68] text-white' : 'text-[#593C68]'}`;
 
-export function SalesPanel({ products, onProductChanged, onToast }: SalesPanelProps) {
+export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: SalesPanelProps) {
   const [view, setView] = useState<View>('vendidas');
   const [sales, setSales] = useState<Sale[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
@@ -380,7 +381,7 @@ export function SalesPanel({ products, onProductChanged, onToast }: SalesPanelPr
           <p className="text-xs text-[#79538C]">
             {availableList.length} {availableList.length === 1 ? 'pieza' : 'piezas'} a la venta
             {` · ${totalUnits} ${totalUnits === 1 ? 'unidad' : 'unidades'} contadas`}
-            {withoutStockData > 0 && ` · ${withoutStockData} sin stock cargado`}
+            {withoutStockData > 0 && ` · ${withoutStockData} sin stock cargado (escribe las unidades y toca fuera del cuadro)`}
           </p>
           <input
             type="search"
@@ -401,13 +402,33 @@ export function SalesPanel({ products, onProductChanged, onToast }: SalesPanelPr
                 <p className="text-sm font-semibold text-[#593C68] truncate">{p.name}</p>
                 <p className="text-[11px] text-[#79538C] tabular-nums">{p.sku} · {formatClp(p.priceClp)}</p>
               </div>
-              <span
-                className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums ${
-                  p.stock == null ? 'bg-white border border-[#E8DDF0] text-[#79538C]' : 'bg-[#593C68] text-white'
-                }`}
-              >
-                {p.stock == null ? 'Sin stock cargado' : p.stock === 1 ? '1 unidad' : `${p.stock} unidades`}
-              </span>
+              <label className="shrink-0 flex flex-col items-end gap-0.5 text-[10px] text-[#79538C]">
+                Unidades
+                <input
+                  key={`${p.id}-${p.stock ?? 'x'}`}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="—"
+                  defaultValue={p.stock ?? ''}
+                  aria-label={`Unidades de ${p.name}`}
+                  onChange={(e) => {
+                    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  }}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim();
+                    if (v === '' || Number(v) === p.stock) return;
+                    onSetStock(p, Number(v));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                  }}
+                  className={`w-16 h-9 text-center rounded-xl border text-sm font-semibold tabular-nums ${
+                    p.stock == null
+                      ? 'bg-white border-[#C6A8D8] text-[#79538C]'
+                      : 'bg-[#593C68] border-[#593C68] text-white'
+                  }`}
+                />
+              </label>
             </div>
           ))}
         </>

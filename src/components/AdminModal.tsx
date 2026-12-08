@@ -1600,7 +1600,13 @@ export function AdminModal({
               )}
 
               {activeTab === 'sales' && (
-                <SalesPanel products={products} onProductChanged={onProductChanged} onToast={showToast} />
+                <SalesPanel
+                  products={products}
+                  onSetStock={(item, n) => {
+                    changeStock(item, n);
+                    showToast(`${item.sku}: ${n} ${n === 1 ? 'unidad' : 'unidades'}`);
+                  }}
+                  onProductChanged={onProductChanged} onToast={showToast} />
               )}
 
               {activeTab === 'leads' && (
