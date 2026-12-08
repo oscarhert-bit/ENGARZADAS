@@ -141,5 +141,5 @@ export function stockLabel(product: Product): string | null {
   if (!isPurchasable(product.status)) return null;
   const n = product.stock;
   if (n == null || n < 1) return null;
-  return n === 1 ? 'Última unidad' : `${n} disponibles`;
+  return n === 1 ? '¡Última disponible!' : `${n} disponibles`;
 }
