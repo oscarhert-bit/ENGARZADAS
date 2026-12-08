@@ -663,7 +663,7 @@ export function AdminModal({
                     htmlFor="admin-code-input"
                     className="block text-xs font-semibold text-[#593C68]"
                   >
-                    Código de 6 números
+                    Código que te llegó
                   </label>
                   <input
                     id="admin-code-input"
@@ -673,7 +673,7 @@ export function AdminModal({
                     autoFocus
                     maxLength={8}
                     value={codeInput}
-                    onChange={(e) => setCodeInput(e.target.value)}
+                    onChange={(e) => setCodeInput(e.target.value.replace(/\D/g, ''))}
                     className="w-full h-12 px-4 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-lg tracking-[0.4em] text-center text-[#593C68] focus:outline-none focus:bg-white focus:border-[#593C68]"
                   />
                   <p className="text-xs text-[#79538C]">
