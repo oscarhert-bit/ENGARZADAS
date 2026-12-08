@@ -1597,7 +1597,7 @@ export function AdminModal({
               )}
 
               {activeTab === 'sales' && (
-                <SalesPanel onProductChanged={onProductChanged} onToast={showToast} />
+                <SalesPanel products={products} onProductChanged={onProductChanged} onToast={showToast} />
               )}
 
               {activeTab === 'leads' && (

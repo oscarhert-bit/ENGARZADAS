@@ -1,6 +1,6 @@
 import { Copy, Download, MessageCircle, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Product } from '../types/catalog';
+import { Product, isPurchasable } from '../types/catalog';
 import {
   Buyer,
   Sale,
@@ -17,12 +17,13 @@ import {
 import { formatClp, formatWhatsappDisplay } from '../utils/formatters';
 
 interface SalesPanelProps {
+  products: Product[];
   onProductChanged: (product: Product) => void;
   onToast: (message: string) => void;
 }
 
-type View = 'pedidos' | 'compradoras';
-type OrderFilter = 'despachar' | 'reservadas' | 'despachadas' | 'todas';
+type View = 'vendidas' | 'reservadas' | 'disponibles' | 'compradoras';
+type OrderFilter = 'despachar' | 'despachadas' | 'todas';
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -36,8 +37,8 @@ async function copyText(text: string): Promise<boolean> {
 const pill = (active: boolean) =>
   `px-3 py-1.5 rounded-full text-xs font-semibold ${active ? 'bg-[#593C68] text-white' : 'text-[#593C68]'}`;
 
-export function SalesPanel({ onProductChanged, onToast }: SalesPanelProps) {
-  const [view, setView] = useState<View>('pedidos');
+export function SalesPanel({ products, onProductChanged, onToast }: SalesPanelProps) {
+  const [view, setView] = useState<View>('vendidas');
   const [sales, setSales] = useState<Sale[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +47,7 @@ export function SalesPanel({ onProductChanged, onToast }: SalesPanelProps) {
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [confirmBuyerId, setConfirmBuyerId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [stockSearch, setStockSearch] = useState('');
   const [onlyOptIn, setOnlyOptIn] = useState(true);
 
   const load = useCallback(async () => {
@@ -81,18 +83,33 @@ export function SalesPanel({ onProductChanged, onToast }: SalesPanelProps) {
   /* ---------- Pedidos ---------- */
 
   const matchesFilter = (s: Sale): boolean => {
+    if (view === 'reservadas') return s.status === 'Reservado';
     if (filter === 'todas') return true;
-    if (filter === 'reservadas') return s.status === 'Reservado';
     if (filter === 'despachadas') return s.status === 'Vendido' && s.dispatched;
     return s.status === 'Vendido' && !s.dispatched; // por despachar
+  };
+
+  // Piezas marcadas Reservado/Vendido que no tienen pedido anotado (marcadas antes de esta función).
+  const productIdsWithOrder = (status: 'Reservado' | 'Vendido') =>
+    new Set(sales.filter((s) => s.status === status && s.productId).map((s) => s.productId as string));
+  const unrecorded = (status: 'Reservado' | 'Vendido') => {
+    const withOrder = productIdsWithOrder(status);
+    return products.filter((p) => p.status === status && !withOrder.has(p.id));
   };
 
   const counts = useMemo(
     () => ({
       despachar: sales.filter((s) => s.status === 'Vendido' && !s.dispatched).length,
-      reservadas: sales.filter((s) => s.status === 'Reservado').length,
+      vendidas:
+        sales.filter((s) => s.status === 'Vendido').length +
+        unrecorded('Vendido').length,
+      reservadas:
+        sales.filter((s) => s.status === 'Reservado').length +
+        unrecorded('Reservado').length,
+      disponibles: products.filter((p) => isPurchasable(p.status)).length,
     }),
-    [sales]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sales, products]
   );
 
   const groups = useMemo(() => {
@@ -103,7 +120,19 @@ export function SalesPanel({ onProductChanged, onToast }: SalesPanelProps) {
     }
     return [...map.entries()];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sales, filter]);
+  }, [sales, filter, view]);
+
+  /* ---------- Disponibles ---------- */
+
+  const availableList = useMemo(() => {
+    const q = stockSearch.trim().toLowerCase();
+    return products
+      .filter((p) => isPurchasable(p.status))
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+      .sort((x, y) => x.sku.localeCompare(y.sku, 'es', { numeric: true }));
+  }, [products, stockSearch]);
+  const totalUnits = availableList.reduce((sum, p) => sum + (p.stock ?? 0), 0);
+  const withoutStockData = availableList.filter((p) => p.stock == null).length;
 
   /* ---------- Compradoras ---------- */
 
@@ -156,52 +185,59 @@ export function SalesPanel({ onProductChanged, onToast }: SalesPanelProps) {
         <div>
           <h3 className="font-display text-xl font-semibold text-[#593C68]">Ventas</h3>
           <p className="text-xs text-[#79538C]">
-            Pedidos para despachar y datos de compradoras. Solo tú puedes ver esto.
+            Vendidas, reservadas y disponibles, más los datos de compradoras. Solo tú puedes ver esto.
           </p>
         </div>
-        <div className="inline-flex rounded-full bg-[#F2EAF3] p-1">
-          <button type="button" onClick={() => setView('pedidos')} className={pill(view === 'pedidos')}>
-            Pedidos
-          </button>
-          <button type="button" onClick={() => setView('compradoras')} className={pill(view === 'compradoras')}>
-            Compradoras
-          </button>
+        <div className="flex flex-wrap gap-1 rounded-2xl bg-[#F2EAF3] p-1">
+          {(
+            [
+              ['vendidas', `Vendidas (${counts.vendidas})`],
+              ['reservadas', `Reservadas (${counts.reservadas})`],
+              ['disponibles', `Disponibles (${counts.disponibles})`],
+              ['compradoras', 'Compradoras'],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} type="button" onClick={() => setView(key)} className={pill(view === key)}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
       {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
       {loading && <p className="text-sm text-[#79538C]">Cargando…</p>}
 
-      {/* ---------------- PEDIDOS ---------------- */}
-      {!loading && view === 'pedidos' && (
+      {/* ---------------- VENDIDAS / RESERVADAS ---------------- */}
+      {!loading && (view === 'vendidas' || view === 'reservadas') && (
         <>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ['despachar', `Por despachar (${counts.despachar})`],
-                ['reservadas', `Reservadas (${counts.reservadas})`],
-                ['despachadas', 'Despachadas'],
-                ['todas', 'Todas'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
-                  filter === key
-                    ? 'bg-[#593C68] text-white border-[#593C68]'
-                    : 'bg-white text-[#593C68] border-[#E8DDF0]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {view === 'vendidas' && (
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['despachar', `Por despachar (${counts.despachar})`],
+                  ['despachadas', 'Despachadas'],
+                  ['todas', 'Todas'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter(key)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                    filter === key
+                      ? 'bg-[#593C68] text-white border-[#593C68]'
+                      : 'bg-white text-[#593C68] border-[#E8DDF0]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {groups.length === 0 && !error && (
             <p className="text-sm text-[#79538C] py-6 text-center">
-              {filter === 'despachar' ? 'No hay pedidos por despachar 💜' : 'No hay nada en esta lista.'}
+              {view === 'vendidas' && filter === 'despachar' ? 'No hay pedidos por despachar 💜' : 'No hay nada en esta lista.'}
             </p>
           )}
 
@@ -318,6 +354,62 @@ export function SalesPanel({ onProductChanged, onToast }: SalesPanelProps) {
               </div>
             );
           })}
+
+          {(view === 'reservadas' || filter === 'todas') &&
+            unrecorded(view === 'reservadas' ? 'Reservado' : 'Vendido').length > 0 && (
+              <div className="rounded-2xl border border-dashed border-[#C6A8D8] p-3 space-y-1.5">
+                <p className="text-xs font-semibold text-[#593C68]">
+                  Marcadas como {view === 'reservadas' ? 'reservadas' : 'vendidas'} sin datos de compradora
+                </p>
+                <p className="text-[11px] text-[#79538C]">
+                  Se marcaron antes de que existiera la ficha de compradora. Para anotar sus datos, cambia el estado en la lista de piezas.
+                </p>
+                {unrecorded(view === 'reservadas' ? 'Reservado' : 'Vendido').map((p) => (
+                  <p key={p.id} className="text-sm text-[#593C68]">
+                    {p.name} <span className="text-[11px] text-[#79538C] tabular-nums">· {p.sku} · {formatClp(p.priceClp)}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+        </>
+      )}
+
+      {/* ---------------- DISPONIBLES ---------------- */}
+      {!loading && view === 'disponibles' && (
+        <>
+          <p className="text-xs text-[#79538C]">
+            {availableList.length} {availableList.length === 1 ? 'pieza' : 'piezas'} a la venta
+            {` · ${totalUnits} ${totalUnits === 1 ? 'unidad' : 'unidades'} contadas`}
+            {withoutStockData > 0 && ` · ${withoutStockData} sin stock cargado`}
+          </p>
+          <input
+            type="search"
+            value={stockSearch}
+            onChange={(e) => setStockSearch(e.target.value)}
+            placeholder="Buscar por nombre o código"
+            className="w-full h-10 px-3 rounded-xl bg-[#F2EAF3] border border-[#E8DDF0] text-sm text-[#593C68]"
+          />
+          {availableList.length === 0 && (
+            <p className="text-sm text-[#79538C] py-6 text-center">No hay piezas disponibles con eso.</p>
+          )}
+          {availableList.map((p) => (
+            <div key={p.id} className="flex items-center gap-3 p-2.5 rounded-2xl border border-[#E8DDF0] bg-[#F2EAF3]/30">
+              {p.images[0] && (
+                <img src={p.images[0]} alt="" loading="lazy" className="w-12 h-12 rounded-xl object-cover shrink-0 bg-white" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-[#593C68] truncate">{p.name}</p>
+                <p className="text-[11px] text-[#79538C] tabular-nums">{p.sku} · {formatClp(p.priceClp)}</p>
+              </div>
+              <span
+                className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums ${
+                  p.stock == null ? 'bg-white border border-[#E8DDF0] text-[#79538C]' : 'bg-[#593C68] text-white'
+                }`}
+              >
+                {p.stock == null ? 'Sin stock cargado' : p.stock === 1 ? '1 unidad' : `${p.stock} unidades`}
+              </span>
+            </div>
+          ))}
         </>
       )}
 
