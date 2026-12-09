@@ -156,6 +156,7 @@ export default function App() {
         selectionCount={selectedProducts.length}
         onOpenSelection={() => setSelectionDrawerOpen(true)}
         onOpenAdmin={() => setAdminOpen(true)}
+        isAdmin={signedIn}
       />
 
       <main className="flex-1">

@@ -1,5 +1,6 @@
 import { Heart, Lock, Search, X } from 'lucide-react';
 import { useState } from 'react';
+import { ShareCatalogButton } from './ShareCatalogButton';
 
 interface HeaderProps {
   searchQuery: string;
@@ -7,6 +8,8 @@ interface HeaderProps {
   selectionCount: number;
   onOpenSelection: () => void;
   onOpenAdmin: () => void;
+  /** Administradora con sesión iniciada: muestra el botón para compartir el catálogo. */
+  isAdmin?: boolean;
 }
 
 export function Header({
@@ -15,12 +18,13 @@ export function Header({
   selectionCount,
   onOpenSelection,
   onOpenAdmin,
+  isAdmin = false,
 }: HeaderProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E8DDF0]">
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-[84px] sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Official Brand Logo (with clear space per Brand Kit page 5) */}
         <a
           href="#top"
@@ -34,9 +38,9 @@ export function Header({
             referrerPolicy="no-referrer"
           />
           <img
-            src="/assets/brand/logo_movil.png"
+            src="/assets/brand/logo_completo.png"
             alt="Engarzadas"
-            className="sm:hidden w-[190px] max-w-[54vw] h-auto object-contain select-none"
+            className="sm:hidden h-[58px] min-[380px]:h-[68px] w-auto object-contain select-none"
             referrerPolicy="no-referrer"
           />
         </a>
@@ -97,6 +101,8 @@ export function Header({
               {selectionCount}
             </span>
           </button>
+
+          {isAdmin && <ShareCatalogButton variant="icon" />}
 
           <button
             type="button"
