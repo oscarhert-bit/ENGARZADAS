@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { Product } from '../types/catalog';
 import { normalizeChileanMobile } from '../lib/leadsApi';
 import { Buyer, BuyerInput, fetchBuyers, registerSale } from '../lib/salesApi';
+import { SHIPPING_CATEGORY, addExpense, todayInSantiago } from '../lib/expensesApi';
+import { ShippingCalculator } from './ShippingCalculator';
 import { formatClp, formatWhatsappDisplay } from '../utils/formatters';
 
 interface SaleDialogProps {
@@ -34,6 +36,9 @@ export function SaleDialog({ product, initialStatus, onClose, onDone }: SaleDial
   const [pickup, setPickup] = useState(false);
   const [notes, setNotes] = useState('');
   const [marketingOk, setMarketingOk] = useState(false);
+
+  const [showCalc, setShowCalc] = useState(false);
+  const [shipping, setShipping] = useState<{ cost: number; charged: number } | null>(null);
 
   const [skipData, setSkipData] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -120,10 +125,22 @@ export function SaleDialog({ product, initialStatus, onClose, onDone }: SaleDial
     setBusy(true);
     try {
       const updated = await registerSale({ productId: product.id, status, qty, buyer });
-      onDone(
-        updated,
-        `${status === 'Vendido' ? 'Venta' : 'Reserva'} guardada${buyer ? ` para ${buyer.name.split(' ')[0]}` : ''}`
-      );
+      let message = `${status === 'Vendido' ? 'Venta' : 'Reserva'} guardada${buyer ? ` para ${buyer.name.split(' ')[0]}` : ''}`;
+      if (shipping && status === 'Vendido' && buyer && !buyer.pickup) {
+        try {
+          await addExpense({
+            spentOn: todayInSantiago(),
+            item: `Despacho · ${buyer.name.split(' ')[0]}`,
+            category: SHIPPING_CATEGORY,
+            amountClp: shipping.cost,
+            chargedClp: shipping.charged,
+          });
+          message += ' y despacho anotado en Finanzas';
+        } catch {
+          message += '. El despacho no se pudo anotar: agrégalo en Finanzas';
+        }
+      }
+      onDone(updated, message);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setError(
@@ -294,6 +311,44 @@ export function SaleDialog({ product, initialStatus, onClose, onDone }: SaleDial
                     <label className={labelCls} htmlFor="sale-commune">Comuna o ciudad</label>
                     <input id="sale-commune" className={inputCls} value={commune} onChange={(e) => setCommune(e.target.value)} autoComplete="off" />
                   </div>
+                </div>
+              )}
+
+              {!pickup && status === 'Vendido' && (
+                <div className="space-y-2">
+                  {shipping && !showCalc ? (
+                    <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#E8DDF0] px-3.5 py-2.5 text-xs text-[#593C68]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <Check className="w-4 h-4" /> Despacho: pagas {formatClp(shipping.cost)}, cobras {formatClp(shipping.charged)}
+                      </span>
+                      <span className="inline-flex gap-3">
+                        <button type="button" onClick={() => setShowCalc(true)} className="underline font-semibold">
+                          Cambiar
+                        </button>
+                        <button type="button" onClick={() => setShipping(null)} className="underline font-semibold">
+                          Quitar
+                        </button>
+                      </span>
+                    </div>
+                  ) : showCalc ? (
+                    <ShippingCalculator
+                      commune={commune}
+                      address={address}
+                      onApply={(cost, charged) => {
+                        setShipping({ cost, charged });
+                        setShowCalc(false);
+                      }}
+                      onCancel={() => setShowCalc(false)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowCalc(true)}
+                      className="w-full py-2.5 rounded-full border border-[#593C68] text-[#593C68] text-sm font-semibold hover:bg-[#F2EAF3]"
+                    >
+                      Calcular valor de despacho
+                    </button>
+                  )}
                 </div>
               )}
 

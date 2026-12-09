@@ -17,12 +17,14 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  Wallet,
   X,
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { LeadsPanel } from './LeadsPanel';
 import { SaleDialog } from './SaleDialog';
 import { SalesPanel } from './SalesPanel';
+import { FinancePanel } from './FinancePanel';
 import { InstallAdminApp } from './InstallAdminApp';
 import { ShareCatalogButton } from './ShareCatalogButton';
 import type { LoginTarget } from '../hooks/useCatalogStore';
@@ -78,7 +80,7 @@ interface AdminModalProps {
   onClose: () => void;
 }
 
-type AdminTab = 'list' | 'editor' | 'categories' | 'sales' | 'leads' | 'settings';
+type AdminTab = 'list' | 'editor' | 'categories' | 'sales' | 'finance' | 'leads' | 'settings';
 
 function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -770,6 +772,18 @@ export function AdminModal({
                 >
                   <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>Ventas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('finance')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
+                    activeTab === 'finance'
+                      ? 'bg-[#593C68] text-white'
+                      : 'bg-[#F2EAF3] text-[#593C68] hover:bg-[#E8DDF0]'
+                  }`}
+                >
+                  <Wallet className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Finanzas</span>
                 </button>
                 <button
                   type="button"
@@ -1631,6 +1645,10 @@ export function AdminModal({
                     showToast(`${item.sku}: ${n} ${n === 1 ? 'unidad' : 'unidades'}`);
                   }}
                   onProductChanged={onProductChanged} onToast={showToast} />
+              )}
+
+              {activeTab === 'finance' && (
+                <FinancePanel products={products} onToast={showToast} />
               )}
 
               {activeTab === 'leads' && (
