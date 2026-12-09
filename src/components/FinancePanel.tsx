@@ -114,6 +114,8 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
     const spent = expenses.reduce((t, x) => t + x.amountClp, 0);
     const income = sold + shippingCharged;
     const profit = income - spent;
+    const projectedIncome = income + reserved;
+    const projectedProfit = projectedIncome - spent;
 
     const byCategory = new Map<string, number>();
     for (const x of expenses) byCategory.set(x.category, (byCategory.get(x.category) ?? 0) + x.amountClp);
@@ -126,6 +128,9 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
       income,
       profit,
       margin: income > 0 ? Math.round((profit / income) * 100) : null,
+      projectedSales: sold + reserved,
+      projectedProfit,
+      projectedMargin: projectedIncome > 0 ? Math.round((projectedProfit / projectedIncome) * 100) : null,
       recovered: spent > 0 ? Math.min(100, Math.round((income / spent) * 100)) : null,
       unrecordedSold: unrecordedSold.length,
       unrecordedReserved: unrecordedReserved.length,
@@ -187,7 +192,6 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
   /* ---------- Vista ---------- */
 
   const profitTone = money.profit < 0 ? 'bad' : 'normal';
-  const projected = money.profit + money.reserved;
 
   return (
     <div className="space-y-4">
@@ -203,6 +207,7 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
 
       {!loading && (
         <>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#79538C]">Lo que ya está vendido</p>
           <div className="grid grid-cols-2 gap-2.5">
             <Stat
               label="Vendido"
@@ -215,7 +220,7 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
             />
             <Stat label="Gastado" value={formatClp(money.spent)} />
             <Stat
-              label="Ganancia"
+              label="Ganancia real"
               value={formatClp(money.profit)}
               tone={profitTone}
               hint={
@@ -225,10 +230,42 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
               }
             />
             <Stat
-              label="Margen"
+              label="Margen real"
               value={money.margin == null ? '—' : `${money.margin}%`}
               tone={money.margin != null && money.margin < 0 ? 'bad' : 'normal'}
               hint="Qué parte de lo vendido queda como ganancia."
+            />
+          </div>
+
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#79538C]">
+            Si se concretan las reservas
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Stat
+              label="Reservado"
+              value={formatClp(money.reserved)}
+              hint={`${money.reservedCount} ${money.reservedCount === 1 ? 'pieza' : 'piezas'}${
+                money.unrecordedReserved > 0
+                  ? `. Incluye ${money.unrecordedReserved} sin ficha, a su precio de lista.`
+                  : '.'
+              }`}
+            />
+            <Stat
+              label="Vendido proyectado"
+              value={formatClp(money.projectedSales)}
+              hint="Vendido más reservado."
+            />
+            <Stat
+              label="Ganancia proyectada"
+              value={formatClp(money.projectedProfit)}
+              tone={money.projectedProfit < 0 ? 'bad' : 'normal'}
+              hint="Sin contar los despachos de las reservas."
+            />
+            <Stat
+              label="Margen proyectado"
+              value={money.projectedMargin == null ? '—' : `${money.projectedMargin}%`}
+              tone={money.projectedMargin != null && money.projectedMargin < 0 ? 'bad' : 'normal'}
+              hint="Con las reservas ya vendidas."
             />
           </div>
 
@@ -259,29 +296,6 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
                   </div>
                 )}
               </>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-[#E8DDF0] bg-white p-4 space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#79538C]">
-              Si se concretan las reservas
-            </p>
-            <p className="text-sm text-[#593C68]">
-              Reservadas: <strong>{formatClp(money.reserved)}</strong>
-              <span className="text-[#79538C]">
-                {' '}({money.reservedCount} {money.reservedCount === 1 ? 'pieza' : 'piezas'})
-              </span>
-            </p>
-            <p className="text-sm text-[#593C68]">
-              Tu ganancia subiría a{' '}
-              <strong className={projected < 0 ? 'text-rose-700' : ''}>{formatClp(projected)}</strong>
-              <span className="text-[#79538C]"> (sin contar sus despachos).</span>
-            </p>
-            {money.unrecordedReserved > 0 && (
-              <p className="text-[11px] text-[#79538C]">
-                Incluye {money.unrecordedReserved} {money.unrecordedReserved === 1 ? 'pieza reservada' : 'piezas reservadas'} sin
-                ficha, a su precio de lista.
-              </p>
             )}
           </div>
 
