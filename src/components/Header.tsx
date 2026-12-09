@@ -20,11 +20,11 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E8DDF0]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Official Brand Logo (with clear space per Brand Kit page 5) */}
         <a
           href="#top"
-          className="flex items-center py-1.5 px-1 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#593C68] rounded-lg"
+          className="flex items-center py-1.5 px-0.5 sm:px-1 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#593C68] rounded-lg"
           aria-label="Engarzadas inicio"
         >
           <img
@@ -34,9 +34,9 @@ export function Header({
             referrerPolicy="no-referrer"
           />
           <img
-            src="/assets/brand/logo_sin_eslogan.png"
+            src="/assets/brand/logo_movil.png"
             alt="Engarzadas"
-            className="sm:hidden h-9 w-auto object-contain select-none"
+            className="sm:hidden w-[190px] max-w-[54vw] h-auto object-contain select-none"
             referrerPolicy="no-referrer"
           />
         </a>
@@ -68,13 +68,13 @@ export function Header({
         </div>
 
         {/* Zone 3: Primary Actions (Search toggle on mobile, My Selection, Admin) */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => setMobileSearchOpen((prev) => !prev)}
             aria-label="Abrir buscador"
             aria-expanded={mobileSearchOpen}
-            className="md:hidden flex items-center justify-center w-10 h-10 rounded-full text-[#593C68] hover:bg-[#F2EAF3] transition-colors focus-visible:outline-2 focus-visible:outline-[#593C68]"
+            className="md:hidden flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full text-[#593C68] hover:bg-[#F2EAF3] transition-colors focus-visible:outline-2 focus-visible:outline-[#593C68]"
           >
             {mobileSearchOpen ? (
               <X className="w-4.5 h-4.5" strokeWidth={1.5} />
@@ -86,7 +86,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSelection}
-            className="inline-flex items-center gap-2 h-10 px-3.5 sm:px-4 rounded-full bg-[#593C68] text-white text-xs sm:text-sm font-medium hover:bg-[#79538C] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#593C68]"
+            className="inline-flex items-center gap-2 h-10 px-3 sm:px-4 rounded-full bg-[#593C68] text-white text-xs sm:text-sm font-medium hover:bg-[#79538C] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#593C68]"
           >
             <Heart
               className={`w-4 h-4 ${selectionCount > 0 ? 'fill-current' : ''}`}
@@ -103,7 +103,7 @@ export function Header({
             onClick={onOpenAdmin}
             aria-label="Modo Administración"
             title="Administrar Catálogo"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#E8DDF0] text-[#79538C] hover:text-[#593C68] hover:bg-[#F2EAF3] transition-colors focus-visible:outline-2 focus-visible:outline-[#593C68]"
+            className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-[#E8DDF0] text-[#79538C] hover:text-[#593C68] hover:bg-[#F2EAF3] transition-colors focus-visible:outline-2 focus-visible:outline-[#593C68]"
           >
             <Lock className="w-4 h-4" strokeWidth={1.5} />
           </button>
