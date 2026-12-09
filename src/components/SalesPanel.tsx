@@ -40,6 +40,22 @@ async function copyText(text: string): Promise<boolean> {
 const pill = (active: boolean) =>
   `px-3 py-1.5 rounded-full text-xs font-semibold ${active ? 'bg-[#593C68] text-white' : 'text-[#593C68]'}`;
 
+/** Foto en miniatura de la pieza, para reconocerla de un vistazo. */
+function PieceThumb({ src, name }: { src?: string; name: string }) {
+  return src ? (
+    <img
+      src={src}
+      alt={name}
+      loading="lazy"
+      className="w-14 h-14 rounded-xl object-cover shrink-0 bg-[#F2EAF3] border border-[#E8DDF0]"
+    />
+  ) : (
+    <div className="w-14 h-14 rounded-xl shrink-0 bg-[#F2EAF3] border border-[#E8DDF0] flex items-center justify-center text-[10px] text-[#79538C] text-center leading-tight">
+      Sin foto
+    </div>
+  );
+}
+
 export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: SalesPanelProps) {
   const [view, setView] = useState<View>('vendidas');
   const [sales, setSales] = useState<Sale[]>([]);
@@ -72,6 +88,7 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
   }, [load]);
 
   const buyerById = useMemo(() => new Map(buyers.map((b) => [b.id, b])), [buyers]);
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const run = async (job: () => Promise<Product | null | void>, okMsg: string) => {
     try {
@@ -295,8 +312,10 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
                 {items.map((s) => (
                   <div key={s.id} className="space-y-2">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-white border border-[#E8DDF0] px-3 py-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                    <PieceThumb src={(s.productId && productById.get(s.productId)?.images[0]) || undefined} name={s.productName} />
                     <div className="min-w-0">
-                      <p className={`text-sm font-semibold truncate ${s.status === 'Cancelado' ? 'line-through text-[#79538C]' : 'text-[#593C68]'}`}>
+                      <p className={`text-sm font-semibold break-words ${s.status === 'Cancelado' ? 'line-through text-[#79538C]' : 'text-[#593C68]'}`}>
                         {s.productName}
                         {s.qty > 1 && ` ×${s.qty}`}
                       </p>
@@ -307,6 +326,7 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
                           {s.status === 'Reservado' ? 'Reservada' : s.status === 'Vendido' ? 'Vendida' : 'Cancelada'}
                         </span>
                       </p>
+                    </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap shrink-0">
                       {s.status === 'Reservado' && (
@@ -402,9 +422,12 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
                   Se marcaron antes de que existiera la ficha de compradora. Para anotar sus datos, cambia el estado en la lista de piezas.
                 </p>
                 {unrecorded(view === 'reservadas' ? 'Reservado' : 'Vendido').map((p) => (
-                  <p key={p.id} className="text-sm text-[#593C68]">
-                    {p.name} <span className="text-[11px] text-[#79538C] tabular-nums">· {p.sku} · {formatClp(p.priceClp)}</span>
-                  </p>
+                  <div key={p.id} className="flex items-center gap-3 text-sm text-[#593C68]">
+                    <PieceThumb src={p.images[0]} name={p.name} />
+                    <p className="min-w-0 break-words">
+                      {p.name} <span className="text-[11px] text-[#79538C] tabular-nums">· {p.sku} · {formatClp(p.priceClp)}</span>
+                    </p>
+                  </div>
                 ))}
               </div>
             )}
