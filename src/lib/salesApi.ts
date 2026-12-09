@@ -29,6 +29,10 @@ export interface Sale {
   status: SaleStatus;
   buyerId: string | null;
   dispatched: boolean;
+  /** Lo que se le paga a Blue por el despacho de esta venta (0 si no se anotó). */
+  shippingCostClp: number;
+  /** Lo que se le cobra a la clienta por el despacho. */
+  shippingChargedClp: number;
 }
 
 /** Lo que la administradora escribe en la ficha (id vacío = compradora nueva). */
@@ -68,6 +72,8 @@ const toSale = (r: any): Sale => ({
   status: r.status,
   buyerId: r.buyer_id,
   dispatched: r.dispatched,
+  shippingCostClp: r.shipping_cost_clp ?? 0,
+  shippingChargedClp: r.shipping_charged_clp ?? 0,
 });
 
 function fail(error: { message: string } | null): void {
@@ -100,7 +106,8 @@ export async function registerSale(input: {
   status: 'Reservado' | 'Vendido';
   qty: number;
   buyer: BuyerInput | null;
-}): Promise<Product> {
+  shipping?: { cost: number; charged: number } | null;
+}): Promise<{ product: Product; shippingSaved: boolean }> {
   const { data, error } = await supabase.rpc('register_sale', {
     p_product_id: input.productId,
     p_status: input.status,
@@ -118,7 +125,25 @@ export async function registerSale(input: {
     },
   });
   fail(error);
-  return toProduct((data as any).product);
+  const result = data as { sale_id: string; product: unknown };
+  let shippingSaved = true;
+  if (input.shipping) {
+    try {
+      await setSaleShipping(result.sale_id, input.shipping.cost, input.shipping.charged);
+    } catch {
+      shippingSaved = false; // la venta ya quedó guardada; el despacho se puede agregar desde la lista
+    }
+  }
+  return { product: toProduct(result.product), shippingSaved };
+}
+
+/** Anota (o corrige) el despacho de una venta: lo que se paga a Blue y lo que se cobra a la clienta. */
+export async function setSaleShipping(saleId: string, cost: number, charged: number): Promise<void> {
+  const { error } = await supabase
+    .from('sales')
+    .update({ shipping_cost_clp: Math.round(cost), shipping_charged_clp: Math.round(charged) })
+    .eq('id', saleId);
+  fail(error);
 }
 
 export async function markSaleSold(saleId: string): Promise<Product | null> {

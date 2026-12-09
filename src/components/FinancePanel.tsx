@@ -1,10 +1,9 @@
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Product } from '../types/catalog';
 import {
   EXPENSE_CATEGORIES,
   Expense,
-  SHIPPING_CATEGORY,
   addExpense,
   deleteExpense,
   fetchExpenses,
@@ -12,7 +11,6 @@ import {
 } from '../lib/expensesApi';
 import { Sale, fetchSales } from '../lib/salesApi';
 import { formatClp } from '../utils/formatters';
-import { ShippingCalculator } from './ShippingCalculator';
 
 interface FinancePanelProps {
   products: Product[];
@@ -68,12 +66,8 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
   const [item, setItem] = useState('');
   const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
   const [amount, setAmount] = useState('');
-  const [charged, setCharged] = useState('');
-  const [showCalc, setShowCalc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const isShipping = category === SHIPPING_CATEGORY;
 
   const load = useCallback(async () => {
     try {
@@ -110,12 +104,16 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
 
     const sold = sum(soldSales) + sumP(unrecordedSold);
     const reserved = sum(reservedSales) + sumP(unrecordedReserved);
-    const shippingCharged = expenses.reduce((t, x) => t + x.chargedClp, 0);
     const spent = expenses.reduce((t, x) => t + x.amountClp, 0);
-    const income = sold + shippingCharged;
-    const profit = income - spent;
-    const projectedIncome = income + reserved;
-    const projectedProfit = projectedIncome - spent;
+
+    // El despacho se anota en cada venta: no es un gasto ni una venta de piezas.
+    // Solo la diferencia entre lo cobrado y lo pagado a Blue entra a la ganancia (suele ser $0).
+    const shippingPaid = soldSales.reduce((t, s) => t + s.shippingCostClp, 0);
+    const shippingCharged = soldSales.reduce((t, s) => t + s.shippingChargedClp, 0);
+    const shippingDiff = shippingCharged - shippingPaid;
+
+    const profit = sold + shippingDiff - spent;
+    const projectedProfit = profit + reserved;
 
     const byCategory = new Map<string, number>();
     for (const x of expenses) byCategory.set(x.category, (byCategory.get(x.category) ?? 0) + x.amountClp);
@@ -123,15 +121,16 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
     return {
       sold,
       reserved,
+      shippingPaid,
       shippingCharged,
+      shippingDiff,
       spent,
-      income,
       profit,
-      margin: income > 0 ? Math.round((profit / income) * 100) : null,
+      margin: sold > 0 ? Math.round((profit / sold) * 100) : null,
       projectedSales: sold + reserved,
       projectedProfit,
-      projectedMargin: projectedIncome > 0 ? Math.round((projectedProfit / projectedIncome) * 100) : null,
-      recovered: spent > 0 ? Math.min(100, Math.round((income / spent) * 100)) : null,
+      projectedMargin: sold + reserved > 0 ? Math.round((projectedProfit / (sold + reserved)) * 100) : null,
+      recovered: spent > 0 ? Math.min(100, Math.round(((sold + shippingDiff) / spent) * 100)) : null,
       unrecordedSold: unrecordedSold.length,
       unrecordedReserved: unrecordedReserved.length,
       reservedCount: reservedSales.reduce((t, s) => t + s.qty, 0) + unrecordedReserved.length,
@@ -162,12 +161,9 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
         item,
         category,
         amountClp: amountNum,
-        chargedClp: isShipping ? Number(charged) || 0 : 0,
       });
       setItem('');
       setAmount('');
-      setCharged('');
-      setShowCalc(false);
       setSpentOn(todayInSantiago());
       await load();
       onToast('Gasto anotado');
@@ -224,8 +220,8 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
               value={formatClp(money.profit)}
               tone={profitTone}
               hint={
-                money.shippingCharged > 0
-                  ? `Suma ${formatClp(money.shippingCharged)} de despachos cobrados a clientas.`
+                money.shippingDiff !== 0
+                  ? `Incluye ${formatClp(money.shippingDiff)} de diferencia en despachos.`
                   : 'Vendido menos gastado.'
               }
             />
@@ -268,6 +264,20 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
               hint="Con las reservas ya vendidas."
             />
           </div>
+
+          {(money.shippingPaid > 0 || money.shippingCharged > 0) && (
+            <div className="rounded-2xl border border-[#E8DDF0] bg-white p-4 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#79538C]">Despachos</p>
+              <p className="text-sm text-[#593C68]">
+                Pagado a Blue: <strong>{formatClp(money.shippingPaid)}</strong> · Cobrado a clientas:{' '}
+                <strong>{formatClp(money.shippingCharged)}</strong>
+              </p>
+              <p className="text-[11px] leading-snug text-[#79538C]">
+                El despacho se anota en cada venta y no cuenta como gasto ni como venta de piezas. Solo la diferencia
+                entre lo cobrado y lo pagado entra a la ganancia.
+              </p>
+            </div>
+          )}
 
           <div className="rounded-2xl bg-[#593C68] text-white p-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#E8DDF0]">
@@ -341,10 +351,7 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
                   id="exp-category"
                   className={inputCls}
                   value={category}
-                  onChange={(e) => {
-                    setCategory(e.target.value);
-                    setShowCalc(false);
-                  }}
+                  onChange={(e) => setCategory(e.target.value)}
                 >
                   {EXPENSE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -373,40 +380,7 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
                   onChange={(e) => setSpentOn(e.target.value)}
                 />
               </div>
-              {isShipping && (
-                <div>
-                  <label className={labelCls} htmlFor="exp-charged">Lo que le cobraste a la clienta</label>
-                  <input
-                    id="exp-charged"
-                    className={inputCls}
-                    inputMode="numeric"
-                    placeholder="$0"
-                    value={charged ? formatClp(Number(charged)) : ''}
-                    onChange={(e) => setCharged(e.target.value.replace(/\D/g, ''))}
-                  />
-                </div>
-              )}
             </div>
-
-            {isShipping && !showCalc && (
-              <button
-                type="button"
-                onClick={() => setShowCalc(true)}
-                className="text-xs font-semibold text-[#593C68] underline"
-              >
-                Calcular valor de despacho
-              </button>
-            )}
-            {isShipping && showCalc && (
-              <ShippingCalculator
-                onApply={(cost, chargedValue) => {
-                  setAmount(String(cost));
-                  setCharged(String(chargedValue));
-                  setShowCalc(false);
-                }}
-                onCancel={() => setShowCalc(false)}
-              />
-            )}
 
             <button
               type="submit"
@@ -439,7 +413,6 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
                         <p className="text-sm font-semibold text-[#593C68] truncate">{x.item}</p>
                         <p className="text-[11px] text-[#79538C]">
                           {dayLabel(x.spentOn)} · {x.category}
-                          {x.chargedClp > 0 && ` · cobrado a la clienta ${formatClp(x.chargedClp)}`}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -481,18 +454,6 @@ export function FinancePanel({ products, onToast }: FinancePanelProps) {
             ))}
           </div>
 
-          <p className="text-[11px] leading-snug text-[#79538C]">
-            Los despachos con Blue usan el{' '}
-            <a
-              href="https://www.blue.cl/s/tarifario-pyme"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 underline font-semibold"
-            >
-              tarifario público de Blue <ExternalLink className="w-3 h-3" />
-            </a>{' '}
-            como referencia.
-          </p>
         </>
       )}
     </div>

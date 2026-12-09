@@ -13,7 +13,9 @@ import {
   markSaleSold,
   setBuyerMarketing,
   setSaleDispatched,
+  setSaleShipping,
 } from '../lib/salesApi';
+import { ShippingCalculator } from './ShippingCalculator';
 import { formatClp, formatWhatsappDisplay } from '../utils/formatters';
 
 interface SalesPanelProps {
@@ -46,6 +48,7 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<OrderFilter>('despachar');
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [shipOpenId, setShipOpenId] = useState<string | null>(null);
   const [confirmBuyerId, setConfirmBuyerId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [stockSearch, setStockSearch] = useState('');
@@ -290,7 +293,8 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
                 )}
 
                 {items.map((s) => (
-                  <div key={s.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-white border border-[#E8DDF0] px-3 py-2">
+                  <div key={s.id} className="space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-white border border-[#E8DDF0] px-3 py-2">
                     <div className="min-w-0">
                       <p className={`text-sm font-semibold truncate ${s.status === 'Cancelado' ? 'line-through text-[#79538C]' : 'text-[#593C68]'}`}>
                         {s.productName}
@@ -350,6 +354,38 @@ export function SalesPanel({ products, onSetStock, onProductChanged, onToast }: 
                           </button>
                         ))}
                     </div>
+                  </div>
+
+                  {s.status === 'Vendido' && buyer && !buyer.pickup && (
+                    <div className="px-1">
+                      {shipOpenId === s.id ? (
+                        <ShippingCalculator
+                          commune={buyer.commune}
+                          address={buyer.address}
+                          onApply={(cost, charged) => {
+                            setShipOpenId(null);
+                            void run(() => setSaleShipping(s.id, cost, charged), 'Despacho anotado en la venta');
+                          }}
+                          onCancel={() => setShipOpenId(null)}
+                        />
+                      ) : s.shippingCostClp > 0 || s.shippingChargedClp > 0 ? (
+                        <p className="text-[11px] text-[#79538C]">
+                          Despacho: pagas {formatClp(s.shippingCostClp)} a Blue · cobras {formatClp(s.shippingChargedClp)} a la clienta{' '}
+                          <button type="button" onClick={() => setShipOpenId(s.id)} className="underline font-semibold text-[#593C68]">
+                            Cambiar
+                          </button>
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setShipOpenId(s.id)}
+                          className="text-xs font-semibold text-[#593C68] underline"
+                        >
+                          Calcular valor de despacho
+                        </button>
+                      )}
+                    </div>
+                  )}
                   </div>
                 ))}
               </div>

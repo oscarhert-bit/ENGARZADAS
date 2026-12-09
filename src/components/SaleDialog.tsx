@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import { Product } from '../types/catalog';
 import { normalizeChileanMobile } from '../lib/leadsApi';
 import { Buyer, BuyerInput, fetchBuyers, registerSale } from '../lib/salesApi';
-import { SHIPPING_CATEGORY, addExpense, todayInSantiago } from '../lib/expensesApi';
 import { ShippingCalculator } from './ShippingCalculator';
 import { formatClp, formatWhatsappDisplay } from '../utils/formatters';
 
@@ -124,21 +123,19 @@ export function SaleDialog({ product, initialStatus, onClose, onDone }: SaleDial
 
     setBusy(true);
     try {
-      const updated = await registerSale({ productId: product.id, status, qty, buyer });
+      const withShipping = shipping && status === 'Vendido' && buyer && !buyer.pickup ? shipping : null;
+      const { product: updated, shippingSaved } = await registerSale({
+        productId: product.id,
+        status,
+        qty,
+        buyer,
+        shipping: withShipping,
+      });
       let message = `${status === 'Vendido' ? 'Venta' : 'Reserva'} guardada${buyer ? ` para ${buyer.name.split(' ')[0]}` : ''}`;
-      if (shipping && status === 'Vendido' && buyer && !buyer.pickup) {
-        try {
-          await addExpense({
-            spentOn: todayInSantiago(),
-            item: `Despacho · ${buyer.name.split(' ')[0]}`,
-            category: SHIPPING_CATEGORY,
-            amountClp: shipping.cost,
-            chargedClp: shipping.charged,
-          });
-          message += ' y despacho anotado en Finanzas';
-        } catch {
-          message += '. El despacho no se pudo anotar: agrégalo en Finanzas';
-        }
+      if (withShipping) {
+        message += shippingSaved
+          ? ' con su despacho'
+          : '. El despacho no se pudo anotar: agrégalo desde la lista de ventas';
       }
       onDone(updated, message);
     } catch (err) {

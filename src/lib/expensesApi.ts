@@ -8,15 +8,10 @@ export interface Expense {
   item: string;
   category: string;
   amountClp: number;
-  /** Lo que se le cobró a la clienta por este gasto (solo despachos). Cuenta como ingreso. */
-  chargedClp: number;
 }
-
-export const SHIPPING_CATEGORY = 'Despacho';
 
 export const EXPENSE_CATEGORIES = [
   'Piezas y materiales',
-  SHIPPING_CATEGORY,
   'Empaque',
   'Herramientas digitales',
   'Correo y dominio',
@@ -32,7 +27,6 @@ const toExpense = (r: any): Expense => ({
   item: r.item,
   category: r.category,
   amountClp: r.amount_clp,
-  chargedClp: r.charged_clp ?? 0,
 });
 
 function fail(error: { message: string } | null): void {
@@ -60,14 +54,12 @@ export async function addExpense(input: {
   item: string;
   category: string;
   amountClp: number;
-  chargedClp?: number;
 }): Promise<void> {
   const { error } = await supabase.from('expenses').insert({
     spent_on: input.spentOn,
     item: input.item.trim(),
     category: input.category,
     amount_clp: Math.round(input.amountClp),
-    charged_clp: Math.round(input.chargedClp ?? 0),
   });
   fail(error);
 }
